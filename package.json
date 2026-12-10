@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "nodemailer": "^10.6.6",
     "tailwindcss": "^4.3.5"
   }
 }
