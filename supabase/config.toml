@@ -1,0 +1,4 @@
+project_id = "finance-report-devin"
+
+[functions.login-with-username]
+verify_jwt = false

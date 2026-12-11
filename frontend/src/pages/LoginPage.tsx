@@ -1,7 +1,117 @@
-import React from 'react';
-import { TrendingUp } from 'lucide-react';
+import React, { FormEvent, useState } from 'react';
+import { Eye, EyeOff, TrendingUp } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../config/supabase';
+
+type UsernameLoginResponse = {
+  access_token: string;
+  refresh_token: string;
+};
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const loginIdentifier = identifier.trim();
+      let userId: string;
+
+      if (emailPattern.test(loginIdentifier)) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: loginIdentifier,
+          password,
+        });
+
+        if (error) {
+          setErrorMessage(`Login gagal: ${error.message}`);
+          return;
+        }
+
+        userId = data.user.id;
+      } else {
+        const { data, error } = await supabase.functions.invoke<UsernameLoginResponse>(
+          'login-with-username',
+          { body: { identifier: loginIdentifier.toLowerCase(), password } }
+        );
+
+        if (error) {
+          let message = error.message;
+          if (error.context instanceof Response) {
+            const body = await error.context.clone().json().catch(() => null) as { message?: unknown } | null;
+            if (typeof body?.message === 'string') message = body.message;
+          }
+          setErrorMessage(`Login gagal: ${message}`);
+          return;
+        }
+
+        if (!data?.access_token || !data.refresh_token) {
+          setErrorMessage('Login gagal: respons sesi dari Supabase tidak valid.');
+          return;
+        }
+
+        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
+        if (sessionError) {
+          setErrorMessage(`Login gagal: ${sessionError.message}`);
+          return;
+        }
+        if (!sessionData.user) {
+          setErrorMessage('Login gagal: sesi Supabase tidak memiliki pengguna.');
+          return;
+        }
+
+        userId = sessionData.user.id;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('full_name, username, phone')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (profileError) {
+        setErrorMessage(
+          [
+            `Gagal memeriksa profil: ${profileError.message}`,
+            `Kode: ${profileError.code}`,
+            profileError.hint ? `Petunjuk: ${profileError.hint}` : '',
+          ]
+            .filter(Boolean)
+            .join(' — ')
+        );
+        return;
+      }
+
+      if (!profile || !profile.full_name?.trim() || !profile.username?.trim() || !profile.phone?.trim()) {
+        navigate('/complete-profile', { replace: true, state: { profile } });
+        return;
+      }
+
+      setSuccessMessage('Login berhasil.');
+    } catch (loginError) {
+      setErrorMessage(
+        loginError instanceof Error ? loginError.message : 'Tidak dapat terhubung ke Supabase.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <main className="flex min-h-screen w-full bg-white font-sans text-[#1b2f52]">
       <section className="flex min-h-screen w-full flex-col justify-between px-8 py-10 lg:w-[42.7%] lg:px-[clamp(3.25rem,6.65vw,6rem)]">
@@ -26,17 +136,20 @@ const LoginPage: React.FC = () => {
             </p>
           </div>
 
-          <form className="space-y-5">
+          <form className="space-y-5" onSubmit={handleLogin}>
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">
-                Email
+              <label htmlFor="identifier" className="mb-2 block text-sm font-semibold text-slate-700">
+                Email atau username
               </label>
               <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="nama@example.com"
+                id="identifier"
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="nama@example.com atau username"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                required
                 className="h-[clamp(3rem,4vw,3.5rem)] w-full rounded-lg border border-slate-200 px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </div>
@@ -44,34 +157,43 @@ const LoginPage: React.FC = () => {
               <label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">
                 Kata sandi
               </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Masukkan kata sandi"
-                className="h-[clamp(3rem,4vw,3.5rem)] w-full rounded-lg border border-slate-200 px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-            <div className="flex items-center justify-between pt-1 text-sm">
-              <label className="flex cursor-pointer items-center gap-2.5 text-slate-600">
+              <div className="relative">
                 <input
-                  type="checkbox"
-                  name="remember"
-                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Masukkan kata sandi"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  className="h-[clamp(3rem,4vw,3.5rem)] w-full rounded-lg border border-slate-200 px-4 pr-12 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
-                Ingat saya
-              </label>
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                </button>
+              </div>
+            </div>
+            <div className="flex justify-end pt-1 text-sm">
               <a href="#" className="font-medium text-blue-600 hover:text-blue-700">
                 Lupa kata sandi?
               </a>
             </div>
             <button
               type="submit"
-              className="h-12 w-full rounded-lg bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
+              disabled={isSubmitting}
+              className="h-12 w-full rounded-lg bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Masuk
+              {isSubmitting ? 'Memproses...' : 'Masuk'}
             </button>
+            {errorMessage && <p role="alert" className="text-sm text-red-600">{errorMessage}</p>}
+            {successMessage && <p role="status" className="text-sm text-green-700">{successMessage}</p>}
           </form>
 
           <p className="mt-4 text-xs text-slate-500">Akses hanya untuk akun yang sudah terdaftar.</p>
