@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useProfileUsername } from '../hooks/useProfileUsername';
 
 const categories = ['Gaji', 'Freelance', 'Bisnis', 'Hadiah', 'Investasi', 'Lainnya'];
 const currentBalance = 18450000;
@@ -20,6 +21,7 @@ const formatCurrency = (amount: number) =>
   `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 
 const IncomePage: React.FC = () => {
+  const { displayName, errorMessage } = useProfileUsername();
   const [amount, setAmount] = useState('3500000');
   const [date, setDate] = useState('2026-12-09');
   const [category, setCategory] = useState('Freelance');
@@ -89,8 +91,8 @@ const IncomePage: React.FC = () => {
           <div className="flex items-center gap-3 text-[10px]">
             <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
             <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">AP</span>
-            <span className="hidden font-semibold text-slate-700 sm:block">Ayu Pratama</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">{displayName.slice(0, 2).toUpperCase()}</span>
+            <span className="hidden font-semibold text-slate-700 sm:block">{displayName}</span>
             <ChevronDown size={12} className="text-slate-500" />
           </div>
         </header>
@@ -101,6 +103,7 @@ const IncomePage: React.FC = () => {
               <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">03 / KEUANGAN PRIBADI</p>
               <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Tambah pemasukan</h1>
               <p className="mt-1 text-[11px] text-slate-500">Catat pendapatan untuk memperbarui saldo bersih.</p>
+              {errorMessage && <p role="alert" className="mt-2 text-[10px] text-red-600">Gagal memuat username: {errorMessage}</p>}
             </div>
             <Link to="/transactions" className="flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50">
               <ArrowLeft size={13} /> Kembali ke transaksi

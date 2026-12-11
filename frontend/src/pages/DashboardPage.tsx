@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
+import { useProfileUsername } from '../hooks/useProfileUsername';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, active: true },
@@ -130,9 +131,7 @@ const DeferredSection: React.FC<{
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [displayName, setDisplayName] = useState('Pengguna');
+  const { displayName, isLoading: isCheckingSession, errorMessage } = useProfileUsername();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -150,48 +149,6 @@ const DashboardPage: React.FC = () => {
       setIsSigningOut(false);
     }
   };
-
-  useEffect(() => {
-    let active = true;
-
-    const checkSession = async () => {
-      try {
-        const { data, error } = await supabase.auth.getUser();
-        if (error) throw error;
-
-        if (!data.user) {
-          navigate('/', { replace: true });
-          return;
-        }
-
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('username')
-          .eq('id', data.user.id)
-          .maybeSingle();
-
-        if (active) {
-          const username = profile?.username;
-          setDisplayName(
-            username ? username.charAt(0).toUpperCase() + username.slice(1) : 'Pengguna'
-          );
-        }
-      } catch (error) {
-        if (active) {
-          setErrorMessage(
-            error instanceof Error ? error.message : 'Tidak dapat memverifikasi sesi Supabase.'
-          );
-        }
-      } finally {
-        if (active) setIsCheckingSession(false);
-      }
-    };
-
-    void checkSession();
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
 
   if (isCheckingSession) {
     return <DashboardSkeleton />;

@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useMemo, useState } from 'react';
+import React, { FormEvent, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
+import { useProfileUsername } from '../hooks/useProfileUsername';
 
 type TransactionType = 'Pemasukan' | 'Pengeluaran';
 
@@ -61,10 +62,8 @@ const formatDate = (date: string) =>
 
 const TransactionsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { displayName, isLoading: isCheckingSession, errorMessage: sessionError } = useProfileUsername();
   const [transactions, setTransactions] = useState(initialTransactions);
-  const [displayName, setDisplayName] = useState('Pengguna');
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [sessionError, setSessionError] = useState('');
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -84,44 +83,6 @@ const TransactionsPage: React.FC = () => {
     type: 'Pengeluaran',
     amount: 0,
   });
-
-  useEffect(() => {
-    let active = true;
-
-    const checkSession = async () => {
-      try {
-        const { data, error } = await supabase.auth.getUser();
-        if (error) throw error;
-        if (!data.user) {
-          navigate('/', { replace: true });
-          return;
-        }
-
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('username')
-          .eq('id', data.user.id)
-          .maybeSingle();
-
-        if (active && profile?.username) {
-          setDisplayName(profile.username.charAt(0).toUpperCase() + profile.username.slice(1));
-        }
-      } catch (error) {
-        if (active) {
-          setSessionError(
-            error instanceof Error ? error.message : 'Tidak dapat memverifikasi sesi Supabase.'
-          );
-        }
-      } finally {
-        if (active) setIsCheckingSession(false);
-      }
-    };
-
-    void checkSession();
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
 
   const categories = useMemo(
     () => [...new Set(transactions.map(({ category }) => category))].sort(),

@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useProfileUsername } from '../hooks/useProfileUsername';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
@@ -22,6 +23,7 @@ const navigation = [
 ];
 
 const SettingsPage: React.FC = () => {
+  const { displayName, errorMessage } = useProfileUsername();
   const [fullName, setFullName] = useState('Ayu Pratama');
   const [email, setEmail] = useState('ayu.pratama@example.com');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -103,8 +105,8 @@ const SettingsPage: React.FC = () => {
           <div className="flex items-center gap-3 text-[10px]">
             <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
             <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">AP</span>
-            <span className="hidden font-semibold text-slate-700 sm:block">{fullName}</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">{displayName.slice(0, 2).toUpperCase()}</span>
+            <span className="hidden font-semibold text-slate-700 sm:block">{displayName}</span>
             <span aria-hidden="true" className="text-slate-500">⌄</span>
           </div>
         </header>
@@ -114,6 +116,7 @@ const SettingsPage: React.FC = () => {
             <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">07 / AKUN &amp; PREFERENSI</p>
             <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Pengaturan</h1>
             <p className="mt-1 text-[11px] text-slate-500">Kelola profil, keamanan, bahasa, dan preferensi akun.</p>
+            {errorMessage && <p role="alert" className="mt-2 text-[10px] text-red-600">Gagal memuat username: {errorMessage}</p>}
           </div>
 
           <div className="grid items-stretch gap-3 lg:grid-cols-2">
