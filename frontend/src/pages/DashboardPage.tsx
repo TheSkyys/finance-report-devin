@@ -229,25 +229,44 @@ const DashboardPage: React.FC = () => {
           Menu utama
         </p>
         <nav aria-label="Navigasi utama" className="space-y-1">
-          {navigation.map(({ label, icon: Icon, active, count }) => (
-            <div
-              key={label}
-              aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
-                active
-                  ? 'bg-blue-50 font-semibold text-blue-700'
-                  : 'font-medium text-slate-500'
-              }`}
-            >
-              <Icon size={17} strokeWidth={1.8} />
-              <span className="flex-1">{label}</span>
-              {count && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">
-                  {count}
-                </span>
-              )}
-            </div>
-          ))}
+          {navigation.map(({ label, icon: Icon, active, count }) => {
+            const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
+              active ? 'bg-blue-50 font-semibold text-blue-700' : 'font-medium text-slate-500'
+            }`;
+            const content = (
+              <>
+                <Icon size={17} strokeWidth={1.8} />
+                <span className="flex-1">{label}</span>
+                {count && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">
+                    {count}
+                  </span>
+                )}
+              </>
+            );
+
+            return ['Transaksi', 'Pemasukan', 'Pengeluaran', 'Pengaturan'].includes(label) ? (
+              <Link
+                key={label}
+                to={
+                  label === 'Transaksi'
+                    ? '/transactions'
+                    : label === 'Pemasukan'
+                      ? '/income'
+                      : label === 'Pengeluaran'
+                        ? '/expenses'
+                        : '/settings'
+                }
+                className={className}
+              >
+                {content}
+              </Link>
+            ) : (
+              <div key={label} aria-current={active ? 'page' : undefined} className={className}>
+                {content}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="mt-auto rounded-xl bg-slate-50 p-4">
@@ -321,6 +340,7 @@ const DashboardPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => navigate('/transactions')}
                 className="flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-800"
               >
                 <Plus size={16} />
@@ -360,11 +380,11 @@ const DashboardPage: React.FC = () => {
             </article>
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">Anggaran Harian</p>
+                <p className="text-xs font-medium text-slate-500">Anggaran Bulanan</p>
                 <span className="rounded-lg bg-amber-50 p-2 text-amber-600"><CircleDollarSign size={17} /></span>
               </div>
               <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">Rp1.000.000</p>
-              <p className="mt-2 text-[11px] text-slate-400">Sisa anggaran hari ini</p>
+              <p className="mt-2 text-[11px] text-slate-400">Sisa anggaran bulan ini</p>
             </article>
           </section>
 
@@ -417,8 +437,8 @@ const DashboardPage: React.FC = () => {
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-start justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-[#213453]">Anggaran Harian</h2>
-                  <p className="mt-1 text-[11px] text-slate-400">Penggunaan anggaran hari ini</p>
+                  <h2 className="text-sm font-bold text-[#213453]">Anggaran Bulanan</h2>
+                  <p className="mt-1 text-[11px] text-slate-400">Penggunaan anggaran bulan ini</p>
                 </div>
                 <button type="button" aria-label="Opsi anggaran" className="text-lg leading-none text-slate-400">···</button>
               </div>
@@ -440,7 +460,7 @@ const DashboardPage: React.FC = () => {
                 </div>
               </div>
               <div className="mt-6 rounded-lg bg-blue-50 px-3 py-2.5 text-[10px] leading-relaxed text-blue-800">
-                Anda masih memiliki 35% anggaran harian. Pertahankan pengeluaran Anda.
+                Anda masih memiliki 35% anggaran bulanan. Pertahankan pengeluaran Anda.
               </div>
             </article>
           </DeferredSection>

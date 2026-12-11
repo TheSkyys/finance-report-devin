@@ -1,0 +1,228 @@
+import React, { FormEvent, useState } from 'react';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Bell,
+  Clock3,
+  LayoutDashboard,
+  Receipt,
+  Settings as SettingsIcon,
+  TrendingUp,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+const navigation = [
+  { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
+  { label: 'Transaksi', icon: Receipt, to: '/transactions' },
+  { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
+  { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
+  { label: 'Notifikasi', icon: Bell, count: '2' },
+  { label: 'Ikhtisar Pasar', icon: TrendingUp },
+  { label: 'Pengaturan', icon: SettingsIcon, to: '/settings', active: true },
+];
+
+const SettingsPage: React.FC = () => {
+  const [fullName, setFullName] = useState('Ayu Pratama');
+  const [email, setEmail] = useState('ayu.pratama@example.com');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [language, setLanguage] = useState('id');
+  const [currency, setCurrency] = useState('IDR');
+  const [timezone, setTimezone] = useState('Asia/Jakarta');
+  const [monthlyLimit, setMonthlyLimit] = useState('1000000');
+  const [profileMessage, setProfileMessage] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [preferencesMessage, setPreferencesMessage] = useState('');
+  const [limitMessage, setLimitMessage] = useState('');
+  const [logoutMessage, setLogoutMessage] = useState('');
+
+  const showLocalPreview = (
+    event: FormEvent<HTMLFormElement>,
+    setMessage: (message: string) => void,
+    message: string
+  ) => {
+    event.preventDefault();
+    setMessage(message);
+  };
+
+  const handlePasswordSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+    setPasswordMessage('Formulir valid. Kata sandi belum diubah karena halaman ini belum terhubung ke backend.');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[170px] flex-col border-r border-slate-100 bg-white px-3 py-5 lg:flex">
+        <Link to="/dashboard" className="flex items-center gap-2 px-0.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <TrendingUp size={19} />
+          </span>
+          <span>
+            <span className="block text-xs font-bold text-slate-800">Personal Finance</span>
+            <span className="block text-[9px] text-slate-500">&amp; Market Dashboard</span>
+          </span>
+        </Link>
+        <p className="mb-2 mt-7 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Ruang kerja</p>
+        <nav aria-label="Navigasi utama" className="space-y-1">
+          {navigation.map(({ label, icon: Icon, to, count, active }) => {
+            const className = `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs ${
+              active
+                ? 'bg-blue-50 font-semibold text-blue-700'
+                : 'font-medium text-slate-600 hover:bg-slate-50'
+            }`;
+            const content = (
+              <>
+                <Icon size={15} strokeWidth={1.8} />
+                <span className="flex-1">{label}</span>
+                {count && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9px] text-blue-700">{count}</span>}
+              </>
+            );
+            return to ? (
+              <Link key={label} to={to} aria-current={active ? 'page' : undefined} className={className}>
+                {content}
+              </Link>
+            ) : (
+              <div key={label} className={className}>{content}</div>
+            );
+          })}
+        </nav>
+        <div className="mt-auto border-t border-slate-100 pt-3">
+          <p className="flex items-center gap-2 text-[10px] font-semibold text-slate-600"><Clock3 size={13} /> Waktu Jakarta</p>
+          <p className="ml-5 mt-1 text-[9px] text-slate-400">WIB · UTC+7 / IDR</p>
+        </div>
+      </aside>
+
+      <div className="min-h-screen lg:pl-[170px]">
+        <header className="flex h-[50px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6">
+          <div className="text-[11px] text-slate-500">Ruang kerja <span className="px-2">/</span><span className="font-semibold text-slate-800">Pengaturan</span></div>
+          <div className="flex items-center gap-3 text-[10px]">
+            <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
+            <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">AP</span>
+            <span className="hidden font-semibold text-slate-700 sm:block">{fullName}</span>
+            <span aria-hidden="true" className="text-slate-500">⌄</span>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6 sm:py-7">
+          <div className="mb-3.5">
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">07 / AKUN &amp; PREFERENSI</p>
+            <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Pengaturan</h1>
+            <p className="mt-1 text-[11px] text-slate-500">Kelola profil, keamanan, bahasa, dan preferensi akun.</p>
+          </div>
+
+          <div className="grid items-stretch gap-3 lg:grid-cols-2">
+            <section aria-labelledby="profile-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h2 id="profile-title" className="text-sm font-bold text-[#1d3155]">Profil</h2>
+              <p className="mt-1 text-[10px] text-slate-500">Informasi yang ditampilkan pada akun Anda.</p>
+              <form className="mt-3 space-y-3" onSubmit={(event) => showLocalPreview(event, setProfileMessage, 'Pratinjau profil diperbarui. Perubahan belum disimpan.')}>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Nama lengkap
+                  <input required value={fullName} onChange={(event) => { setFullName(event.target.value); setProfileMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal text-slate-600 outline-none focus:border-blue-400" />
+                </label>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Email
+                  <input required type="email" value={email} onChange={(event) => { setEmail(event.target.value); setProfileMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal text-slate-600 outline-none focus:border-blue-400" />
+                </label>
+                <button type="submit" className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Simpan profil</button>
+                {profileMessage && <p role="status" className="text-[10px] text-blue-700">{profileMessage}</p>}
+              </form>
+            </section>
+
+            <section aria-labelledby="password-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h2 id="password-title" className="text-sm font-bold text-[#1d3155]">Kata sandi</h2>
+              <p className="mt-1 text-[10px] text-slate-500">Gunakan kata sandi baru yang kuat dan unik.</p>
+              <form className="mt-3 space-y-3" onSubmit={handlePasswordSubmit}>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Kata sandi saat ini
+                  <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => { setCurrentPassword(event.target.value); setPasswordMessage(''); }} placeholder="••••••••••" className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
+                </label>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Kata sandi baru
+                  <input required type="password" minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => { setNewPassword(event.target.value); setPasswordMessage(''); }} placeholder="Masukkan kata sandi baru" className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
+                </label>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Konfirmasi kata sandi
+                  <input required type="password" minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setPasswordMessage(''); }} placeholder="Ulangi kata sandi baru" className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
+                </label>
+                <button type="submit" className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Ubah kata sandi</button>
+                {passwordMessage && <p role={passwordMessage.startsWith('Konfirmasi') ? 'alert' : 'status'} className={`text-[10px] ${passwordMessage.startsWith('Konfirmasi') ? 'text-red-600' : 'text-blue-700'}`}>{passwordMessage}</p>}
+              </form>
+            </section>
+
+            <section aria-labelledby="preferences-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h2 id="preferences-title" className="text-sm font-bold text-[#1d3155]">Preferensi</h2>
+              <p className="mt-1 text-[10px] text-slate-500">Bahasa dan format tampilan dashboard.</p>
+              <form className="mt-3" onSubmit={(event) => showLocalPreview(event, setPreferencesMessage, 'Pratinjau preferensi diperbarui. Perubahan belum disimpan.')}>
+                <label className="block text-[10px] font-semibold text-slate-800">
+                  Bahasa
+                  <select value={language} onChange={(event) => { setLanguage(event.target.value); setPreferencesMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600">
+                    <option value="id">Bahasa Indonesia (ID)</option>
+                    <option value="en">English (EN)</option>
+                  </select>
+                </label>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="block text-[10px] font-semibold text-slate-800">
+                    Mata uang
+                    <select value={currency} onChange={(event) => { setCurrency(event.target.value); setPreferencesMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600">
+                      <option value="IDR">IDR - Rupiah</option>
+                      <option value="USD">USD - Dollar AS</option>
+                    </select>
+                  </label>
+                  <label className="block text-[10px] font-semibold text-slate-800">
+                    Zona waktu
+                    <select value={timezone} onChange={(event) => { setTimezone(event.target.value); setPreferencesMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600">
+                      <option value="Asia/Jakarta">Asia/Jakarta · WIB</option>
+                      <option value="Asia/Makassar">Asia/Makassar · WITA</option>
+                      <option value="Asia/Jayapura">Asia/Jayapura · WIT</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="submit" className="mt-3 rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Simpan preferensi</button>
+                {preferencesMessage && <p role="status" className="mt-2 text-[10px] text-blue-700">{preferencesMessage}</p>}
+              </form>
+            </section>
+
+            <div className="space-y-3">
+              <section aria-labelledby="monthly-limit-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+                <h2 id="monthly-limit-title" className="text-sm font-bold text-[#1d3155]">Batas pengeluaran</h2>
+                <p className="mt-1 text-[10px] text-slate-500">Notifikasi muncul saat pengeluaran mencapai batas bulanan.</p>
+                <form className="mt-3" onSubmit={(event) => showLocalPreview(event, setLimitMessage, 'Pratinjau batas bulanan diperbarui. Perubahan belum disimpan.')}>
+                  <label className="block text-[10px] font-semibold text-slate-800">
+                    Batas bulanan
+                    <span className="mt-1 flex h-8 items-center rounded-md border border-slate-200 px-3 focus-within:border-blue-400">
+                      <span className="mr-2 font-normal text-slate-500">Rp</span>
+                      <input
+                        required
+                        inputMode="numeric"
+                        aria-label="Batas pengeluaran bulanan"
+                        value={new Intl.NumberFormat('id-ID').format(Number(monthlyLimit) || 0)}
+                        onChange={(event) => { setMonthlyLimit(event.target.value.replace(/\D/g, '')); setLimitMessage(''); }}
+                        className="w-full bg-transparent text-[10px] font-normal text-slate-600 outline-none"
+                      />
+                    </span>
+                  </label>
+                  <button type="submit" className="mt-2 rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Simpan batas</button>
+                  {limitMessage && <p role="status" className="mt-2 text-[10px] text-blue-700">{limitMessage}</p>}
+                </form>
+                <div className="mt-2.5 border-t border-slate-100 pt-2.5">
+                  <h3 className="text-sm font-bold text-[#1d3155]">Keluar dari akun</h3>
+                  <p className="mt-1 text-[10px] text-slate-500">Akhiri sesi di browser ini.</p>
+                  <button type="button" onClick={() => setLogoutMessage('Logout akan tersedia setelah autentikasi backend dihubungkan.')} className="mt-2 rounded-md bg-red-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-red-700">Keluar</button>
+                  {logoutMessage && <p role="status" className="mt-2 text-[10px] text-slate-600">{logoutMessage}</p>}
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default SettingsPage;
