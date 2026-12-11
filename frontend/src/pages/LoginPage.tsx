@@ -17,13 +17,11 @@ const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSubmitting(true);
     setErrorMessage('');
-    setSuccessMessage('');
 
     try {
       const loginIdentifier = identifier.trim();
@@ -102,7 +100,7 @@ const LoginPage: React.FC = () => {
         return;
       }
 
-      setSuccessMessage('Login berhasil.');
+      navigate('/dashboard', { replace: true });
     } catch (loginError) {
       setErrorMessage(
         loginError instanceof Error ? loginError.message : 'Tidak dapat terhubung ke Supabase.'
@@ -193,7 +191,6 @@ const LoginPage: React.FC = () => {
               {isSubmitting ? 'Memproses...' : 'Masuk'}
             </button>
             {errorMessage && <p role="alert" className="text-sm text-red-600">{errorMessage}</p>}
-            {successMessage && <p role="status" className="text-sm text-green-700">{successMessage}</p>}
           </form>
 
           <p className="mt-4 text-xs text-slate-500">Akses hanya untuk akun yang sudah terdaftar.</p>

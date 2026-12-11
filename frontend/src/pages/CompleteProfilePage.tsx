@@ -23,7 +23,6 @@ const CompleteProfilePage: React.FC = () => {
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -66,7 +65,6 @@ const CompleteProfilePage: React.FC = () => {
 
     setIsSubmitting(true);
     setErrorMessage('');
-    setSuccessMessage('');
 
     try {
       const { error } = await supabase.from('profiles').upsert(
@@ -93,7 +91,7 @@ const CompleteProfilePage: React.FC = () => {
         return;
       }
 
-      setSuccessMessage('Data profil berhasil disimpan.');
+      navigate('/dashboard', { replace: true });
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Gagal menyimpan data profil.');
     } finally {
@@ -165,7 +163,6 @@ const CompleteProfilePage: React.FC = () => {
             {isSubmitting ? 'Menyimpan...' : 'Simpan profil'}
           </button>
           {errorMessage && <p role="alert" className="text-sm text-red-600">{errorMessage}</p>}
-          {successMessage && <p role="status" className="text-sm text-green-700">{successMessage}</p>}
         </form>
       </section>
     </main>
