@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
+  Download,
   LayoutDashboard,
   Plus,
   Receipt,
@@ -80,6 +81,8 @@ const TransactionsPage: React.FC = () => {
   const [categories, setCategories] = useState<TransactionCategory[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [dataError, setDataError] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -163,6 +166,20 @@ const TransactionsPage: React.FC = () => {
   const pageSize = 7;
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
   const visibleTransactions = filteredTransactions.slice((page - 1) * pageSize, page * pageSize);
+
+  const handleExportTransactions = async () => {
+    setIsExporting(true);
+    setExportError('');
+    try {
+      const { downloadTransactionsExcel } = await import('../services/transactionExcel');
+      await downloadTransactionsExcel(filteredTransactions);
+      showToast('Transaksi berhasil diekspor ke Excel.');
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Tidak dapat mengekspor transaksi ke Excel.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const resetFilters = () => {
     setSearch('');
@@ -336,9 +353,19 @@ const TransactionsPage: React.FC = () => {
               <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Transaksi</h1>
               <p className="mt-1 text-[11px] text-slate-500">Temukan, tinjau, dan kelola seluruh riwayat transaksi Anda.</p>
             </div>
-            <button type="button" disabled={isLoadingData || !categories.length} onClick={openNewTransaction} className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-              <Plus size={14} /> Tambah transaksi
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={isLoadingData || isExporting || Boolean(dataError) || !filteredTransactions.length}
+                onClick={handleExportTransactions}
+                className="flex h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download size={14} /> {isExporting ? 'Membuat Excel...' : 'Ekspor Excel'}
+              </button>
+              <button type="button" disabled={isLoadingData || !categories.length} onClick={openNewTransaction} className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <Plus size={14} /> Tambah transaksi
+              </button>
+            </div>
           </div>
 
           <section aria-label="Ringkasan transaksi" className="mb-3.5 grid gap-3 sm:grid-cols-3">
@@ -383,6 +410,7 @@ const TransactionsPage: React.FC = () => {
             </div>
 
             {dataError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{dataError}</p>}
+            {exportError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{exportError}</p>}
             {!isLoadingData && !dataError && !categories.length && (
               <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-[10px] text-amber-700">Kategori belum tersedia di database.</p>
             )}
