@@ -17,6 +17,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import NotificationBell from '../components/NotificationBell';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import { DeferredSection, SkeletonBlock } from '../components/LoadingStates';
@@ -308,9 +309,7 @@ const DashboardPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
-              <Bell size={19} />
-            </Link>
+            <NotificationBell />
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>

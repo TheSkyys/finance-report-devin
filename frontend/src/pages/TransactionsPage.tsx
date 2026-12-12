@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import NotificationBell from '../components/NotificationBell';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
@@ -338,9 +339,7 @@ const TransactionsPage: React.FC = () => {
             <div className="hidden text-xs text-slate-400 sm:block">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Transaksi</span></div>
           </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
-              <Bell size={19} />
-            </Link>
+            <NotificationBell />
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>

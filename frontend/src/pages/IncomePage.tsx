@@ -15,6 +15,7 @@ import { useProfileUsername } from '../hooks/useProfileUsername';
 import { useToast } from '../hooks/useToast';
 import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import NotificationBell from '../components/NotificationBell';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import ProfileDropdown from '../components/ProfileDropdown';
 import ToastNotification from '../components/ToastNotification';
@@ -186,9 +187,7 @@ const IncomePage: React.FC = () => {
             <div className="hidden text-xs text-slate-400 sm:block">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Pemasukan</span></div>
           </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
-              <Bell size={19} />
-            </Link>
+            <NotificationBell />
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>

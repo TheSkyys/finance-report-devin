@@ -386,7 +386,7 @@ const NotificationsPage: React.FC = () => {
             </div>
             <Link to="/notifications" aria-label="Notifikasi" aria-current="page" className="relative text-blue-700">
               <Bell size={19} />
-              {unreadCount > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />}
+              {unreadCount > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />}
             </Link>
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
