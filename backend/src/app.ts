@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { logger } from './utils/logger';
+import notificationsWebhookRouter from './routes/notificationsWebhook';
 
 const app = express();
 
@@ -17,6 +18,9 @@ app.use(
 // Body Parsing
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Database webhooks authenticate with their own shared secret.
+app.use('/api/webhooks', notificationsWebhookRouter);
 
 // Rate Limiting
 const limiter = rateLimit({
