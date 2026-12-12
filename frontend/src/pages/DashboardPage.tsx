@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -16,7 +16,9 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import MobileNavigation from '../components/LazyMobileNavigation';
 import ProfileDropdown from '../components/ProfileDropdown';
+import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import { DeferredSection, SkeletonBlock } from '../components/LoadingStates';
 import {
   getCurrentMonthInJakarta,
@@ -26,14 +28,16 @@ import {
   TransactionRecord,
 } from '../services/transactions';
 
+const MonthlyLimitAlert = lazy(() => import('../components/MonthlyLimitAlert'));
+
 const navigation = [
-  { label: 'Ringkasan', icon: LayoutDashboard, active: true },
-  { label: 'Transaksi', icon: Receipt },
-  { label: 'Pemasukan', icon: ArrowDownRight },
-  { label: 'Pengeluaran', icon: ArrowUpRight },
-  { label: 'Notifikasi', icon: Bell, count: '2' },
+  { label: 'Ringkasan', icon: LayoutDashboard, active: true, to: '/dashboard' },
+  { label: 'Transaksi', icon: Receipt, to: '/transactions' },
+  { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
+  { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
+  { label: 'Notifikasi', icon: Bell, to: '/notifications' },
   { label: 'Ikhtisar Pasar', icon: TrendingUp },
-  { label: 'Pengaturan', icon: Settings },
+  { label: 'Pengaturan', icon: Settings, to: '/settings' },
 ];
 
 const formatCurrency = (amount: number) =>
@@ -132,10 +136,13 @@ const DashboardPage: React.FC = () => {
     isLoading: isCheckingSession,
     errorMessage,
     monthlyLimit,
+    userId,
   } = useProfileUsername();
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(true);
   const [transactionsError, setTransactionsError] = useState('');
+  const [limitAlertDismissal, setLimitAlertDismissal] = useState<{ key: string; dismissed: boolean } | null>(null);
+  const [closedLimitAlertKey, setClosedLimitAlertKey] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -162,7 +169,18 @@ const DashboardPage: React.FC = () => {
   }, []);
 
   const currentMonth = getCurrentMonthInJakarta();
+  const limitAlertDismissalKey = userId
+    ? `finance-report-limit-alert-dismissed:${userId}:${currentMonth}`
+    : null;
   const today = getTodayInJakarta();
+  useEffect(() => {
+    if (!limitAlertDismissalKey) return;
+    setLimitAlertDismissal({
+      key: limitAlertDismissalKey,
+      dismissed: localStorage.getItem(limitAlertDismissalKey) === 'true',
+    });
+  }, [limitAlertDismissalKey]);
+
   const monthLabel = new Intl.DateTimeFormat('id-ID', {
     month: 'long',
     year: 'numeric',
@@ -190,6 +208,23 @@ const DashboardPage: React.FC = () => {
   const displayFinancialValue = (amount: number) =>
     isLoadingTransactions ? 'Memuat...' : transactionsError ? '—' : formatCurrency(amount);
   const budgetRemaining = monthlyLimit === null ? null : monthlyLimit - financialSummary.expense;
+  const showMonthlyLimitAlert =
+    !isLoadingTransactions &&
+    !transactionsError &&
+    monthlyLimit !== null &&
+    financialSummary.expense > monthlyLimit &&
+    limitAlertDismissalKey !== null &&
+    limitAlertDismissal?.key === limitAlertDismissalKey &&
+    !limitAlertDismissal.dismissed &&
+    closedLimitAlertKey !== limitAlertDismissalKey;
+  const closeMonthlyLimitAlert = (dontShowAgain: boolean) => {
+    if (!limitAlertDismissalKey) return;
+    if (dontShowAgain) {
+      localStorage.setItem(limitAlertDismissalKey, 'true');
+      setLimitAlertDismissal({ key: limitAlertDismissalKey, dismissed: true });
+    }
+    setClosedLimitAlertKey(limitAlertDismissalKey);
+  };
 
   if (isCheckingSession) {
     return <DashboardSkeleton />;
@@ -227,7 +262,7 @@ const DashboardPage: React.FC = () => {
           Menu utama
         </p>
         <nav aria-label="Navigasi utama" className="space-y-1">
-          {navigation.map(({ label, icon: Icon, active, count }) => {
+          {navigation.map(({ label, icon: Icon, active, to }) => {
             const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               active ? 'bg-blue-50 font-semibold text-blue-700' : 'font-medium text-slate-500'
             }`;
@@ -235,26 +270,15 @@ const DashboardPage: React.FC = () => {
               <>
                 <Icon size={17} strokeWidth={1.8} />
                 <span className="flex-1">{label}</span>
-                {count && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">
-                    {count}
-                  </span>
-                )}
+                {label === 'Notifikasi' && <UnreadNotificationBadge />}
               </>
             );
 
-            return ['Transaksi', 'Pemasukan', 'Pengeluaran', 'Pengaturan'].includes(label) ? (
+            return to ? (
               <Link
                 key={label}
-                to={
-                  label === 'Transaksi'
-                    ? '/transactions'
-                    : label === 'Pemasukan'
-                      ? '/income'
-                      : label === 'Pengeluaran'
-                        ? '/expenses'
-                        : '/settings'
-                }
+                to={to}
+                aria-current={active ? 'page' : undefined}
                 className={className}
               >
                 {content}
@@ -276,15 +300,17 @@ const DashboardPage: React.FC = () => {
 
       <div className="min-h-screen lg:pl-64">
         <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
-          <div className="text-xs text-slate-400">
-            Dashboard <span className="px-2">/</span>
-            <span className="font-semibold text-slate-700">Ringkasan</span>
+          <div className="flex items-center gap-3">
+            <MobileNavigation />
+            <div className="hidden text-xs text-slate-400 sm:block">
+              Dashboard <span className="px-2">/</span>
+              <span className="font-semibold text-slate-700">Ringkasan</span>
+            </div>
           </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <button type="button" aria-label="Notifikasi" className="relative text-slate-500">
+            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
               <Bell size={19} />
-              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
+            </Link>
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>
@@ -560,6 +586,15 @@ const DashboardPage: React.FC = () => {
           </p>
         </main>
       </div>
+      {showMonthlyLimitAlert && (
+        <Suspense fallback={null}>
+          <MonthlyLimitAlert
+            amount={financialSummary.expense}
+            limit={monthlyLimit ?? 0}
+            onClose={closeMonthlyLimitAlert}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

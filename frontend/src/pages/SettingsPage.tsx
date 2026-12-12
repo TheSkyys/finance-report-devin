@@ -12,14 +12,17 @@ import { Link } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
 import { supabase } from '../config/supabase';
 import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
+import MobileNavigation from '../components/LazyMobileNavigation';
+import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import ProfileDropdown from '../components/ProfileDropdown';
+import { AppLanguage, getAppLanguage, setAppLanguage } from '../services/appLanguage';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
   { label: 'Transaksi', icon: Receipt, to: '/transactions' },
   { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
   { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
-  { label: 'Notifikasi', icon: Bell, count: '2' },
+  { label: 'Notifikasi', icon: Bell, to: '/notifications' },
   { label: 'Ikhtisar Pasar', icon: TrendingUp },
   { label: 'Pengaturan', icon: SettingsIcon, to: '/settings', active: true },
 ];
@@ -29,14 +32,16 @@ const SettingsPage: React.FC = () => {
     displayName,
     errorMessage,
     isLoading,
+    fullName: accountFullName,
+    email: accountEmail,
     monthlyLimit: profileMonthlyLimit,
   } = useProfileUsername();
-  const [fullName, setFullName] = useState('Ayu Pratama');
-  const [email, setEmail] = useState('ayu.pratama@example.com');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [language, setLanguage] = useState('id');
+  const [language, setLanguage] = useState<AppLanguage>(getAppLanguage);
   const [currency, setCurrency] = useState('IDR');
   const [timezone, setTimezone] = useState('Asia/Jakarta');
   const [monthlyLimit, setMonthlyLimit] = useState('');
@@ -59,6 +64,11 @@ const SettingsPage: React.FC = () => {
   useEffect(() => {
     if (profileMonthlyLimit !== null) setMonthlyLimit(String(profileMonthlyLimit));
   }, [profileMonthlyLimit]);
+
+  useEffect(() => {
+    setFullName(accountFullName);
+    setEmail(accountEmail);
+  }, [accountFullName, accountEmail]);
 
   const showLocalPreview = (
     event: FormEvent<HTMLFormElement>,
@@ -124,7 +134,7 @@ const SettingsPage: React.FC = () => {
         </Link>
         <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
         <nav aria-label="Navigasi utama" className="space-y-1">
-          {navigation.map(({ label, icon: Icon, to, count, active }) => {
+          {navigation.map(({ label, icon: Icon, to, active }) => {
             const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               active
                 ? 'bg-blue-50 font-semibold text-blue-700'
@@ -134,7 +144,7 @@ const SettingsPage: React.FC = () => {
               <>
                 <Icon size={17} strokeWidth={1.8} />
                 <span className="flex-1">{label}</span>
-                {count && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">{count}</span>}
+                {label === 'Notifikasi' && <UnreadNotificationBadge />}
               </>
             );
             return to ? (
@@ -155,12 +165,14 @@ const SettingsPage: React.FC = () => {
 
       <div className="min-h-screen lg:pl-64">
         <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
-          <div className="text-xs text-slate-400">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Pengaturan</span></div>
+          <div className="flex items-center gap-3">
+            <MobileNavigation />
+            <div className="hidden text-xs text-slate-400 sm:block">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Pengaturan</span></div>
+          </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <button type="button" aria-label="Notifikasi" className="relative text-slate-500">
+            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
               <Bell size={19} />
-              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
+            </Link>
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>
@@ -224,7 +236,7 @@ const SettingsPage: React.FC = () => {
               <form className="mt-3" onSubmit={(event) => showLocalPreview(event, setPreferencesMessage, 'Pratinjau preferensi diperbarui. Perubahan belum disimpan.')}>
                 <label className="block text-[10px] font-semibold text-slate-800">
                   Bahasa
-                  <select value={language} onChange={(event) => { setLanguage(event.target.value); setPreferencesMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600">
+                  <select value={language} onChange={(event) => { const selectedLanguage = event.target.value === 'en' ? 'en' : 'id'; setLanguage(selectedLanguage); setAppLanguage(selectedLanguage); setPreferencesMessage(''); }} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600">
                     <option value="id">Bahasa Indonesia (ID)</option>
                     <option value="en">English (EN)</option>
                   </select>

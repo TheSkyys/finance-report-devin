@@ -12,7 +12,9 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import MobileNavigation from '../components/LazyMobileNavigation';
 import ProfileDropdown from '../components/ProfileDropdown';
+import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import ToastNotification from '../components/ToastNotification';
 import { useToast } from '../hooks/useToast';
@@ -42,7 +44,7 @@ const navigation = [
   { label: 'Transaksi', icon: Receipt, to: '/transactions' },
   { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
   { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
-  { label: 'Notifikasi', icon: Bell, count: '2' },
+  { label: 'Notifikasi', icon: Bell, to: '/notifications' },
   { label: 'Ikhtisar Pasar', icon: TrendingUp },
   { label: 'Pengaturan', icon: Settings, to: '/settings' },
 ];
@@ -283,7 +285,7 @@ const TransactionsPage: React.FC = () => {
         </Link>
         <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
         <nav aria-label="Navigasi utama" className="space-y-1">
-          {navigation.map(({ label, icon: Icon, to, count }) => {
+          {navigation.map(({ label, icon: Icon, to }) => {
             const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               label === 'Transaksi'
                 ? 'bg-blue-50 font-semibold text-blue-700'
@@ -293,7 +295,7 @@ const TransactionsPage: React.FC = () => {
               <>
                 <Icon size={17} strokeWidth={1.8} />
                 <span className="flex-1">{label}</span>
-                {count && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">{count}</span>}
+                {label === 'Notifikasi' && <UnreadNotificationBadge />}
               </>
             );
             return to ? (
@@ -314,12 +316,14 @@ const TransactionsPage: React.FC = () => {
 
       <div className="min-h-screen lg:pl-64">
       <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
-          <div className="text-xs text-slate-400">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Transaksi</span></div>
+          <div className="flex items-center gap-3">
+            <MobileNavigation />
+            <div className="hidden text-xs text-slate-400 sm:block">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Transaksi</span></div>
+          </div>
           <div className="flex items-center gap-4 sm:gap-6">
-            <button type="button" aria-label="Notifikasi" className="relative text-slate-500">
+            <Link to="/notifications" aria-label="Notifikasi" className="relative text-slate-500 hover:text-blue-700">
               <Bell size={19} />
-              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
+            </Link>
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>
