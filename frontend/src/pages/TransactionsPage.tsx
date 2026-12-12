@@ -422,15 +422,6 @@ const TransactionsPage: React.FC = () => {
                     {[...new Set([...categories, draft.category])].map((category) => <option key={category} value={category}>{category}</option>)}
                   </select>
                 </label>
-                {!editingTransaction && (
-                  <label className="block text-[10px] font-semibold text-slate-800">
-                  Jenis
-                  <select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as TransactionType })} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[10px] font-normal">
-                    <option value="Pengeluaran">Pengeluaran</option>
-                    <option value="Pemasukan">Pemasukan</option>
-                  </select>
-                  </label>
-                )}
                 <label className={`block text-[10px] font-semibold text-slate-800 ${editingTransaction ? 'sm:col-span-1' : 'sm:col-span-2'}`}>
                   Deskripsi
                   <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />

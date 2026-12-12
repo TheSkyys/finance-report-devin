@@ -1,4 +1,4 @@
-import React, { FormEvent, useState } from 'react';
+import React, { FormEvent, useEffect, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import { supabase } from '../config/supabase';
+import ProfileDropdown from '../components/ProfileDropdown';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
@@ -23,7 +25,12 @@ const navigation = [
 ];
 
 const SettingsPage: React.FC = () => {
-  const { displayName, errorMessage } = useProfileUsername();
+  const {
+    displayName,
+    errorMessage,
+    isLoading,
+    monthlyLimit: profileMonthlyLimit,
+  } = useProfileUsername();
   const [fullName, setFullName] = useState('Ayu Pratama');
   const [email, setEmail] = useState('ayu.pratama@example.com');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -32,12 +39,17 @@ const SettingsPage: React.FC = () => {
   const [language, setLanguage] = useState('id');
   const [currency, setCurrency] = useState('IDR');
   const [timezone, setTimezone] = useState('Asia/Jakarta');
-  const [monthlyLimit, setMonthlyLimit] = useState('1000000');
+  const [monthlyLimit, setMonthlyLimit] = useState('');
   const [profileMessage, setProfileMessage] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
   const [preferencesMessage, setPreferencesMessage] = useState('');
   const [limitMessage, setLimitMessage] = useState('');
-  const [logoutMessage, setLogoutMessage] = useState('');
+  const [limitError, setLimitError] = useState('');
+  const [isSavingLimit, setIsSavingLimit] = useState(false);
+
+  useEffect(() => {
+    if (profileMonthlyLimit !== null) setMonthlyLimit(String(profileMonthlyLimit));
+  }, [profileMonthlyLimit]);
 
   const showLocalPreview = (
     event: FormEvent<HTMLFormElement>,
@@ -55,6 +67,36 @@ const SettingsPage: React.FC = () => {
       return;
     }
     setPasswordMessage('Formulir valid. Kata sandi belum diubah karena halaman ini belum terhubung ke backend.');
+  };
+
+  const handleMonthlyLimitSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLimitMessage('');
+    setLimitError('');
+    setIsSavingLimit(true);
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ monthly_limit: Number(monthlyLimit) })
+        .eq('id', user.id)
+        .select('monthly_limit')
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) throw new Error('Profil pengguna tidak ditemukan.');
+
+      setMonthlyLimit(String(data.monthly_limit));
+      setLimitMessage('Batas pengeluaran berhasil disimpan.');
+    } catch (error) {
+      setLimitError(error instanceof Error ? error.message : 'Gagal menyimpan batas pengeluaran.');
+    } finally {
+      setIsSavingLimit(false);
+    }
   };
 
   return (
@@ -105,9 +147,7 @@ const SettingsPage: React.FC = () => {
           <div className="flex items-center gap-3 text-[10px]">
             <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
             <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">{displayName.slice(0, 2).toUpperCase()}</span>
-            <span className="hidden font-semibold text-slate-700 sm:block">{displayName}</span>
-            <span aria-hidden="true" className="text-slate-500">⌄</span>
+            <ProfileDropdown displayName={displayName} />
           </div>
         </header>
 
@@ -195,7 +235,7 @@ const SettingsPage: React.FC = () => {
               <section aria-labelledby="monthly-limit-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                 <h2 id="monthly-limit-title" className="text-sm font-bold text-[#1d3155]">Batas pengeluaran</h2>
                 <p className="mt-1 text-[10px] text-slate-500">Notifikasi muncul saat pengeluaran mencapai batas bulanan.</p>
-                <form className="mt-3" onSubmit={(event) => showLocalPreview(event, setLimitMessage, 'Pratinjau batas bulanan diperbarui. Perubahan belum disimpan.')}>
+                <form className="mt-3" onSubmit={handleMonthlyLimitSubmit}>
                   <label className="block text-[10px] font-semibold text-slate-800">
                     Batas bulanan
                     <span className="mt-1 flex h-8 items-center rounded-md border border-slate-200 px-3 focus-within:border-blue-400">
@@ -204,21 +244,19 @@ const SettingsPage: React.FC = () => {
                         required
                         inputMode="numeric"
                         aria-label="Batas pengeluaran bulanan"
-                        value={new Intl.NumberFormat('id-ID').format(Number(monthlyLimit) || 0)}
-                        onChange={(event) => { setMonthlyLimit(event.target.value.replace(/\D/g, '')); setLimitMessage(''); }}
+                        disabled={isLoading || isSavingLimit}
+                        value={monthlyLimit ? new Intl.NumberFormat('id-ID').format(Number(monthlyLimit)) : ''}
+                        onChange={(event) => { setMonthlyLimit(event.target.value.replace(/\D/g, '')); setLimitMessage(''); setLimitError(''); }}
                         className="w-full bg-transparent text-[10px] font-normal text-slate-600 outline-none"
                       />
                     </span>
                   </label>
-                  <button type="submit" className="mt-2 rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Simpan batas</button>
+                  <button type="submit" disabled={isLoading || isSavingLimit || !monthlyLimit} className="mt-2 rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {isSavingLimit ? 'Menyimpan...' : 'Simpan batas'}
+                  </button>
                   {limitMessage && <p role="status" className="mt-2 text-[10px] text-blue-700">{limitMessage}</p>}
+                  {limitError && <p role="alert" className="mt-2 text-[10px] text-red-600">{limitError}</p>}
                 </form>
-                <div className="mt-2.5 border-t border-slate-100 pt-2.5">
-                  <h3 className="text-sm font-bold text-[#1d3155]">Keluar dari akun</h3>
-                  <p className="mt-1 text-[10px] text-slate-500">Akhiri sesi di browser ini.</p>
-                  <button type="button" onClick={() => setLogoutMessage('Logout akan tersedia setelah autentikasi backend dihubungkan.')} className="mt-2 rounded-md bg-red-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-red-700">Keluar</button>
-                  {logoutMessage && <p role="status" className="mt-2 text-[10px] text-slate-600">{logoutMessage}</p>}
-                </div>
               </section>
             </div>
           </div>

@@ -8,7 +8,6 @@ import {
   ChevronDown,
   CircleDollarSign,
   LayoutDashboard,
-  LogOut,
   Plus,
   Receipt,
   Settings,
@@ -16,8 +15,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../config/supabase';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import ProfileDropdown from '../components/ProfileDropdown';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, active: true },
@@ -44,6 +43,9 @@ const transactions = [
   { title: 'Belanja Bulanan', category: 'Kebutuhan', date: '08 Des 2026', amount: '- Rp1.250.000', income: false },
   { title: 'Freelance Project', category: 'Pemasukan', date: '07 Des 2026', amount: '+ Rp2.000.000', income: true },
 ];
+
+const formatCurrency = (amount: number) =>
+  `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 
 const SkeletonBlock: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div aria-hidden="true" className={`animate-pulse motion-reduce:animate-none rounded bg-slate-200 ${className}`} />
@@ -131,24 +133,12 @@ const DeferredSection: React.FC<{
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { displayName, isLoading: isCheckingSession, errorMessage } = useProfileUsername();
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
-
-  const handleLogout = async () => {
-    setIsSigningOut(true);
-    setLogoutError('');
-
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      navigate('/', { replace: true });
-    } catch (error) {
-      setLogoutError(error instanceof Error ? error.message : 'Tidak dapat logout.');
-      setIsSigningOut(false);
-    }
-  };
+  const {
+    displayName,
+    isLoading: isCheckingSession,
+    errorMessage,
+    monthlyLimit,
+  } = useProfileUsername();
 
   if (isCheckingSession) {
     return <DashboardSkeleton />;
@@ -245,38 +235,7 @@ const DashboardPage: React.FC = () => {
               <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
             </button>
             <div className="hidden h-8 border-l border-slate-200 sm:block" />
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={isProfileMenuOpen}
-                aria-controls="profile-menu"
-                onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
-                className="flex items-center gap-2.5 rounded-lg text-left focus:outline-none focus:ring-2 focus:ring-blue-200"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                  {displayName.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="hidden sm:block">
-                  <span className="block max-w-40 truncate text-xs font-semibold text-slate-700">{displayName}</span>
-                  <span className="block text-[10px] text-slate-400">Akun personal</span>
-                </span>
-                <ChevronDown size={14} className="hidden text-slate-400 sm:block" />
-              </button>
-              {isProfileMenuOpen && (
-                <div id="profile-menu" className="absolute right-0 top-full z-30 mt-2 w-48 rounded-lg border border-slate-100 bg-white p-2 shadow-lg">
-                  <button
-                    type="button"
-                    disabled={isSigningOut}
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <LogOut size={16} />
-                    {isSigningOut ? 'Logout...' : 'Logout'}
-                  </button>
-                  {logoutError && <p role="alert" className="px-3 py-2 text-xs text-red-600">{logoutError}</p>}
-                </div>
-              )}
-            </div>
+            <ProfileDropdown displayName={displayName} />
           </div>
         </header>
 
@@ -340,8 +299,10 @@ const DashboardPage: React.FC = () => {
                 <p className="text-xs font-medium text-slate-500">Anggaran Bulanan</p>
                 <span className="rounded-lg bg-amber-50 p-2 text-amber-600"><CircleDollarSign size={17} /></span>
               </div>
-              <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">Rp1.000.000</p>
-              <p className="mt-2 text-[11px] text-slate-400">Sisa anggaran bulan ini</p>
+              <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">
+                {monthlyLimit === null ? '—' : formatCurrency(monthlyLimit)}
+              </p>
+              <p className="mt-2 text-[11px] text-slate-400">Batas pengeluaran dari profil</p>
             </article>
           </section>
 

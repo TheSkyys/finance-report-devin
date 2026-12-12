@@ -5,6 +5,7 @@ import { supabase } from '../config/supabase';
 export const useProfileUsername = () => {
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState('Pengguna');
+  const [monthlyLimit, setMonthlyLimit] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -22,7 +23,7 @@ export const useProfileUsername = () => {
 
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
-          .select('username')
+          .select('username, monthly_limit')
           .eq('id', data.user.id)
           .maybeSingle();
         if (profileError) throw profileError;
@@ -32,6 +33,7 @@ export const useProfileUsername = () => {
           setDisplayName(
             username ? username.charAt(0).toUpperCase() + username.slice(1) : 'Pengguna'
           );
+          setMonthlyLimit(profile?.monthly_limit == null ? null : Number(profile.monthly_limit));
         }
       } catch (error) {
         if (active) {
@@ -50,5 +52,5 @@ export const useProfileUsername = () => {
     };
   }, [navigate]);
 
-  return { displayName, isLoading, errorMessage };
+  return { displayName, isLoading, errorMessage, monthlyLimit };
 };

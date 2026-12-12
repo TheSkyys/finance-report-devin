@@ -1,4 +1,4 @@
-import React, { FormEvent, useState } from 'react';
+import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowLeft,
@@ -13,8 +13,16 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import { useToast } from '../hooks/useToast';
+import ProfileDropdown from '../components/ProfileDropdown';
+import ToastNotification from '../components/ToastNotification';
+import {
+  createTransaction,
+  getTodayInJakarta,
+  loadTransactionCategories,
+  TransactionCategory,
+} from '../services/transactions';
 
-const categories = ['Gaji', 'Freelance', 'Bisnis', 'Hadiah', 'Investasi', 'Lainnya'];
 const currentBalance = 18450000;
 
 const formatCurrency = (amount: number) =>
@@ -22,11 +30,17 @@ const formatCurrency = (amount: number) =>
 
 const IncomePage: React.FC = () => {
   const { displayName, errorMessage } = useProfileUsername();
-  const [amount, setAmount] = useState('3500000');
-  const [date, setDate] = useState('2026-12-09');
-  const [category, setCategory] = useState('Freelance');
-  const [description, setDescription] = useState('Proyek desain identitas merek');
-  const [message, setMessage] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(getTodayInJakarta);
+  const [categories, setCategories] = useState<TransactionCategory[]>([]);
+  const [categoryId, setCategoryId] = useState('');
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+  const [categoryError, setCategoryError] = useState('');
+  const [description, setDescription] = useState('');
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const submissionInProgress = useRef(false);
+  const { toast, showToast } = useToast();
   const numericAmount = Number(amount) || 0;
   const categoriesForMenu = [
     { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
@@ -38,13 +52,61 @@ const IncomePage: React.FC = () => {
     { label: 'Pengaturan', icon: Settings, to: '/settings' },
   ];
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    let active = true;
+
+    const loadCategories = async () => {
+      try {
+        const result = await loadTransactionCategories('Pemasukan');
+        if (active) {
+          setCategories(result);
+          setCategoryId(result.length ? String(result[0].id) : '');
+        }
+      } catch (error) {
+        if (active) {
+          setCategoryError(error instanceof Error ? error.message : 'Gagal memuat kategori pemasukan.');
+        }
+      } finally {
+        if (active) setIsLoadingCategories(false);
+      }
+    };
+
+    void loadCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage('Pratinjau diperbarui. Data belum dikirim atau disimpan ke database.');
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      await createTransaction({
+        categoryId: Number(categoryId),
+        amount: numericAmount,
+        date,
+        description,
+      });
+      setAmount('');
+      setDate(getTodayInJakarta());
+      setCategoryId('');
+      setDescription('');
+      showToast('Pemasukan berhasil disimpan.');
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Gagal menyimpan pemasukan.');
+    } finally {
+      submissionInProgress.current = false;
+      setIsSaving(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
+      {toast && <ToastNotification key={toast.id} message={toast.message} />}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[170px] flex-col border-r border-slate-100 bg-white px-3 py-5 lg:flex">
         <Link to="/dashboard" className="flex items-center gap-2 px-0.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
@@ -91,9 +153,7 @@ const IncomePage: React.FC = () => {
           <div className="flex items-center gap-3 text-[10px]">
             <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
             <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">{displayName.slice(0, 2).toUpperCase()}</span>
-            <span className="hidden font-semibold text-slate-700 sm:block">{displayName}</span>
-            <ChevronDown size={12} className="text-slate-500" />
+            <ProfileDropdown displayName={displayName} />
           </div>
         </header>
 
@@ -126,10 +186,10 @@ const IncomePage: React.FC = () => {
                         required
                         inputMode="numeric"
                         aria-label="Nominal pemasukan"
-                        value={new Intl.NumberFormat('id-ID').format(numericAmount)}
+                        value={amount ? new Intl.NumberFormat('id-ID').format(numericAmount) : ''}
                         onChange={(event) => {
                           setAmount(event.target.value.replace(/\D/g, ''));
-                          setMessage('');
+                          setFormError('');
                         }}
                         className="w-full bg-transparent text-[10px] font-normal text-slate-700 outline-none"
                       />
@@ -141,7 +201,7 @@ const IncomePage: React.FC = () => {
                       required
                       type="date"
                       value={date}
-                      onChange={(event) => { setDate(event.target.value); setMessage(''); }}
+                      onChange={(event) => { setDate(event.target.value); setFormError(''); }}
                       className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal text-slate-600 outline-none focus:border-blue-400"
                     />
                   </label>
@@ -152,11 +212,14 @@ const IncomePage: React.FC = () => {
                   <span className="relative mt-1 block">
                     <select
                       required
-                      value={category}
-                      onChange={(event) => { setCategory(event.target.value); setMessage(''); }}
+                      value={categoryId}
+                      onChange={(event) => { setCategoryId(event.target.value); setFormError(''); }}
                       className="h-8 w-full appearance-none rounded-md border border-slate-200 bg-white px-3 pr-8 text-[10px] font-normal text-slate-600 outline-none focus:border-blue-400"
                     >
-                      {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                      <option value="" disabled>
+                        {isLoadingCategories ? 'Memuat kategori...' : 'Pilih kategori'}
+                      </option>
+                      {categories.map((item) => <option key={item.id} value={item.id}>{item.description}</option>)}
                     </select>
                     <ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   </span>
@@ -167,17 +230,17 @@ const IncomePage: React.FC = () => {
                   <input
                     maxLength={200}
                     value={description}
-                    onChange={(event) => { setDescription(event.target.value); setMessage(''); }}
+                    onChange={(event) => { setDescription(event.target.value); setFormError(''); }}
                     className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal text-slate-600 outline-none focus:border-blue-400"
                   />
                 </label>
 
                 <p className="mt-3 text-[9px] text-slate-500">Maks. 200 karakter · Tanggal mengikuti Asia/Jakarta (WIB).</p>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                  {message && <p role="status" className="mr-auto text-[10px] text-blue-700">{message}</p>}
+                  {formError && <p role="alert" className="mr-auto text-[10px] text-red-600">{formError}</p>}
                   <Link to="/transactions" className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50">Batal</Link>
-                  <button type="submit" disabled={numericAmount <= 0} className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    Simpan pemasukan
+                  <button type="submit" disabled={numericAmount <= 0 || !categoryId || isLoadingCategories || isSaving} className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {isSaving ? 'Menyimpan...' : 'Simpan pemasukan'}
                   </button>
                 </div>
               </form>
@@ -190,16 +253,20 @@ const IncomePage: React.FC = () => {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {categories.map((item) => (
                     <button
-                      key={item}
+                    key={item.id}
                       type="button"
-                      aria-pressed={category === item}
-                      onClick={() => { setCategory(item); setMessage(''); }}
-                      className={`rounded-md px-2 py-1 text-[9px] font-medium ${category === item ? 'bg-blue-100 text-blue-800' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
+                    aria-pressed={categoryId === String(item.id)}
+                    onClick={() => { setCategoryId(String(item.id)); setFormError(''); }}
+                    className={`rounded-md px-2 py-1 text-[9px] font-medium ${categoryId === String(item.id) ? 'bg-blue-100 text-blue-800' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
                     >
-                      {item}
+                    {item.description}
                     </button>
                   ))}
                 </div>
+                {categoryError && <p role="alert" className="mt-2 text-[10px] text-red-600">{categoryError}</p>}
+                {!isLoadingCategories && !categoryError && categories.length === 0 && (
+                  <p className="mt-2 text-[10px] text-slate-500">Belum ada kategori pemasukan di database.</p>
+                )}
               </section>
               <section aria-label="Pratinjau saldo" className="rounded-xl bg-blue-50 p-4">
                 <p className="text-[10px] font-semibold text-blue-700">Saldo setelah disimpan</p>
