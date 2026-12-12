@@ -1,6 +1,7 @@
 import React, { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
+import { SkeletonBlock } from '../components/LoadingStates';
 
 type ProfileData = {
   full_name: string | null;
@@ -100,7 +101,24 @@ const CompleteProfilePage: React.FC = () => {
   };
 
   if (isCheckingSession) {
-    return <main className="flex min-h-screen items-center justify-center text-slate-600">Memeriksa sesi...</main>;
+    return (
+      <main aria-label="Memeriksa sesi" aria-busy="true" className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <section className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg">
+          <SkeletonBlock className="h-7 w-56" />
+          <SkeletonBlock className="mt-3 h-4 w-full" />
+          <SkeletonBlock className="mt-2 h-4 w-3/4" />
+          <div className="mt-6 space-y-5">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index}>
+                <SkeletonBlock className="h-4 w-28" />
+                <SkeletonBlock className="mt-2 h-10 w-full" />
+              </div>
+            ))}
+          </div>
+          <SkeletonBlock className="mt-6 h-10 w-32" />
+        </section>
+      </main>
+    );
   }
 
   return (

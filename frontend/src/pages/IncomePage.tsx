@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Bell,
   ChevronDown,
-  Clock3,
   LayoutDashboard,
   Receipt,
   Settings,
@@ -14,28 +13,31 @@ import {
 import { Link } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
 import { useToast } from '../hooks/useToast';
+import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import ProfileDropdown from '../components/ProfileDropdown';
 import ToastNotification from '../components/ToastNotification';
 import {
   createTransaction,
   getTodayInJakarta,
+  loadTransactionBalance,
   loadTransactionCategories,
   TransactionCategory,
 } from '../services/transactions';
-
-const currentBalance = 18450000;
 
 const formatCurrency = (amount: number) =>
   `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 
 const IncomePage: React.FC = () => {
-  const { displayName, errorMessage } = useProfileUsername();
+  const { displayName, errorMessage, isLoading: isLoadingProfile } = useProfileUsername();
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayInJakarta);
   const [categories, setCategories] = useState<TransactionCategory[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
   const [categoryError, setCategoryError] = useState('');
+  const [currentBalance, setCurrentBalance] = useState<number | null>(null);
+  const [isLoadingBalance, setIsLoadingBalance] = useState(true);
+  const [balanceError, setBalanceError] = useState('');
   const [description, setDescription] = useState('');
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -72,6 +74,24 @@ const IncomePage: React.FC = () => {
     };
 
     void loadCategories();
+
+    const loadBalance = async () => {
+      try {
+        const result = await loadTransactionBalance();
+        if (active) {
+          setCurrentBalance(result);
+          setBalanceError('');
+        }
+      } catch (error) {
+        if (active) {
+          setBalanceError(error instanceof Error ? error.message : 'Gagal memuat saldo dari transaksi.');
+        }
+      } finally {
+        if (active) setIsLoadingBalance(false);
+      }
+    };
+
+    void loadBalance();
     return () => {
       active = false;
     };
@@ -91,11 +111,18 @@ const IncomePage: React.FC = () => {
         date,
         description,
       });
+      setCurrentBalance((balance) => balance === null ? null : balance + numericAmount);
       setAmount('');
       setDate(getTodayInJakarta());
       setCategoryId('');
       setDescription('');
       showToast('Pemasukan berhasil disimpan.');
+      try {
+        setCurrentBalance(await loadTransactionBalance());
+        setBalanceError('');
+      } catch (error) {
+        setBalanceError(error instanceof Error ? error.message : 'Pemasukan tersimpan, tetapi saldo gagal diperbarui.');
+      }
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Gagal menyimpan pemasukan.');
     } finally {
@@ -104,32 +131,34 @@ const IncomePage: React.FC = () => {
     }
   };
 
+  if (isLoadingProfile) return <PageSkeleton label="pemasukan" />;
+
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
       {toast && <ToastNotification key={toast.id} message={toast.message} />}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[170px] flex-col border-r border-slate-100 bg-white px-3 py-5 lg:flex">
-        <Link to="/dashboard" className="flex items-center gap-2 px-0.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <TrendingUp size={19} />
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
+        <Link to="/dashboard" className="flex items-center gap-3 px-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
+            <TrendingUp size={21} />
           </span>
           <span>
-            <span className="block text-xs font-bold text-slate-800">Personal Finance</span>
-            <span className="block text-[9px] text-slate-500">&amp; Market Dashboard</span>
+            <span className="block text-sm font-bold tracking-wide text-[#142847]">FINANCE</span>
+            <span className="block text-[10px] leading-tight text-slate-500">&amp; Market Dashboard</span>
           </span>
         </Link>
-        <p className="mb-2 mt-7 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Ruang kerja</p>
+        <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
         <nav aria-label="Navigasi utama" className="space-y-1">
           {categoriesForMenu.map(({ label, icon: Icon, to, count, active }) => {
-            const className = `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs ${
+            const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               active
                 ? 'bg-blue-50 font-semibold text-blue-700'
-                : 'font-medium text-slate-600 hover:bg-slate-50'
+                : 'font-medium text-slate-500'
             }`;
             const content = (
               <>
-                <Icon size={15} strokeWidth={1.8} />
+                <Icon size={17} strokeWidth={1.8} />
                 <span className="flex-1">{label}</span>
-                {count && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9px] text-blue-700">{count}</span>}
+                {count && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">{count}</span>}
               </>
             );
             return to ? (
@@ -141,18 +170,22 @@ const IncomePage: React.FC = () => {
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-slate-100 pt-3">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-slate-600"><Clock3 size={13} /> Waktu Jakarta</p>
-          <p className="ml-5 mt-1 text-[9px] text-slate-400">WIB · UTC+7 / IDR</p>
+        <div className="mt-auto rounded-xl bg-slate-50 p-4">
+          <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-[170px]">
-        <header className="flex h-[50px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6">
-          <div className="text-[11px] text-slate-500">Ruang kerja <span className="px-2">/</span><span className="font-semibold text-slate-800">Pemasukan</span></div>
-          <div className="flex items-center gap-3 text-[10px]">
-            <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
-            <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
+      <div className="min-h-screen lg:pl-64">
+        <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
+          <div className="text-xs text-slate-400">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Pemasukan</span></div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <button type="button" aria-label="Notifikasi" className="relative text-slate-500">
+              <Bell size={19} />
+              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+            </button>
+            <div className="hidden h-8 border-l border-slate-200 sm:block" />
             <ProfileDropdown displayName={displayName} />
           </div>
         </header>
@@ -246,6 +279,23 @@ const IncomePage: React.FC = () => {
               </form>
             </section>
 
+            <DeferredSection
+              className="space-y-3"
+              fallback={
+                <>
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <SkeletonBlock className="h-4 w-36" />
+                    <SkeletonBlock className="mt-2 h-3 w-44" />
+                    <SkeletonBlock className="mt-4 h-10 w-full" />
+                  </div>
+                  <div className="rounded-xl bg-blue-50 p-4">
+                    <SkeletonBlock className="h-3 w-32" />
+                    <SkeletonBlock className="mt-3 h-6 w-40" />
+                    <SkeletonBlock className="mt-2 h-3 w-full" />
+                  </div>
+                </>
+              }
+            >
             <aside className="space-y-3">
               <section aria-labelledby="income-categories-title" className="rounded-xl border border-slate-200 bg-white p-4">
                 <h2 id="income-categories-title" className="text-sm font-bold text-[#1d3155]">Kategori tersedia</h2>
@@ -270,12 +320,24 @@ const IncomePage: React.FC = () => {
               </section>
               <section aria-label="Pratinjau saldo" className="rounded-xl bg-blue-50 p-4">
                 <p className="text-[10px] font-semibold text-blue-700">Saldo setelah disimpan</p>
-                <p className="mt-2 text-base font-bold tracking-tight text-[#1d3155]">{formatCurrency(currentBalance + numericAmount)}</p>
-                <p className="mt-1 text-[9px] leading-relaxed text-blue-700">
-                  Saldo saat ini {formatCurrency(currentBalance)} + {formatCurrency(numericAmount)}.
+                <p className="mt-2 text-base font-bold tracking-tight text-[#1d3155]">
+                  {currentBalance === null
+                    ? isLoadingBalance ? 'Memuat saldo...' : 'Saldo tidak tersedia'
+                    : formatCurrency(currentBalance + numericAmount)}
+                </p>
+                <p
+                  role={balanceError ? 'alert' : undefined}
+                  className={`mt-1 text-[9px] leading-relaxed ${balanceError ? 'text-red-600' : 'text-blue-700'}`}
+                >
+                  {balanceError
+                    ? balanceError
+                    : currentBalance === null
+                      ? 'Saldo dihitung dari transaksi yang tersimpan.'
+                      : `Saldo saat ini ${formatCurrency(currentBalance)} + ${formatCurrency(numericAmount)}.`}
                 </p>
               </section>
             </aside>
+            </DeferredSection>
           </div>
         </main>
       </div>

@@ -1,12 +1,10 @@
-import React, { FormEvent, useMemo, useState } from 'react';
+import React, { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
   Bell,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   LayoutDashboard,
   Plus,
   Receipt,
@@ -14,31 +12,30 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../config/supabase';
+import ProfileDropdown from '../components/ProfileDropdown';
+import { DeferredSection, PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
+import ToastNotification from '../components/ToastNotification';
+import { useToast } from '../hooks/useToast';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import {
+  createTransaction,
+  deleteTransaction,
+  getCurrentMonthInJakarta,
+  getDateInJakarta,
+  getTodayInJakarta,
+  loadAllTransactionCategories,
+  loadTransactions,
+  TransactionCategory,
+  TransactionRecord,
+  updateTransaction,
+} from '../services/transactions';
 
-type TransactionType = 'Pemasukan' | 'Pengeluaran';
-
-type Transaction = {
-  id: number;
+type TransactionDraft = {
   description: string;
   date: string;
-  category: string;
-  type: TransactionType;
-  amount: number;
+  categoryId: string;
+  amount: string;
 };
-
-type TransactionDraft = Omit<Transaction, 'id'>;
-
-const initialTransactions: Transaction[] = [
-  { id: 1, description: 'Makan siang tim', date: '2026-12-09', category: 'Makanan', type: 'Pengeluaran', amount: 185000 },
-  { id: 2, description: 'Proyek desain', date: '2026-12-08', category: 'Freelance', type: 'Pemasukan', amount: 3500000 },
-  { id: 3, description: 'Internet bulanan', date: '2026-12-08', category: 'Tagihan', type: 'Pengeluaran', amount: 410000 },
-  { id: 4, description: 'Transportasi kerja', date: '2026-12-07', category: 'Transportasi', type: 'Pengeluaran', amount: 120000 },
-  { id: 5, description: 'Gaji Desember', date: '2026-12-05', category: 'Gaji', type: 'Pemasukan', amount: 16000000 },
-  { id: 6, description: 'Belanja bulanan', date: '2026-12-04', category: 'Belanja', type: 'Pengeluaran', amount: 640000 },
-  { id: 7, description: 'Dividen', date: '2026-12-03', category: 'Investasi', type: 'Pemasukan', amount: 1250000 },
-];
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
@@ -51,77 +48,125 @@ const navigation = [
 ];
 
 const formatCurrency = (amount: number) =>
-  `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
+  `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(amount)}`;
 
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
+const formatDate = (datetime: string) =>
+  new Date(`${getDateInJakarta(datetime)}T00:00:00+07:00`).toLocaleDateString('id-ID', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Jakarta',
   });
+
+const formatAmountInput = (value: string) => {
+  const sanitized = value.replace(/[^\d,]/g, '');
+  const commaIndex = sanitized.indexOf(',');
+  const integerPart = (commaIndex < 0 ? sanitized : sanitized.slice(0, commaIndex)).replace(/\D/g, '');
+  const decimalPart = commaIndex < 0 ? '' : sanitized.slice(commaIndex + 1).replace(/\D/g, '').slice(0, 2);
+  const groupedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return commaIndex < 0 ? groupedInteger : `${groupedInteger},${decimalPart}`;
+};
+
+const parseAmountInput = (value: string) =>
+  Number(value.replace(/\./g, '').replace(',', '.')) || 0;
 
 const TransactionsPage: React.FC = () => {
   const navigate = useNavigate();
   const { displayName, isLoading: isCheckingSession, errorMessage: sessionError } = useProfileUsername();
-  const [transactions, setTransactions] = useState(initialTransactions);
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
+  const { toast, showToast } = useToast();
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [categories, setCategories] = useState<TransactionCategory[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [dataError, setDataError] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [dateFilter, setDateFilter] = useState('december-2026');
+  const [dateFilter, setDateFilter] = useState('current-month');
   const [page, setPage] = useState(1);
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<TransactionRecord | null>(null);
+  const [deletingTransaction, setDeletingTransaction] = useState<TransactionRecord | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [draft, setDraft] = useState<TransactionDraft>({
     description: '',
-    date: '2026-12-09',
-    category: '',
-    type: 'Pengeluaran',
-    amount: 0,
+    date: getTodayInJakarta(),
+    categoryId: '',
+    amount: '',
   });
 
-  const categories = useMemo(
-    () => [...new Set(transactions.map(({ category }) => category))].sort(),
-    [transactions]
-  );
+  const currentMonth = getCurrentMonthInJakarta();
+  const monthLabel = new Intl.DateTimeFormat('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(`${currentMonth}-01T00:00:00+07:00`));
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadPageData = async () => {
+      setIsLoadingData(true);
+      try {
+        const [loadedTransactions, loadedCategories] = await Promise.all([
+          loadTransactions(),
+          loadAllTransactionCategories(),
+        ]);
+        if (isMounted) {
+          setTransactions(loadedTransactions);
+          setCategories(loadedCategories);
+          setDataError('');
+        }
+      } catch (error) {
+        if (isMounted) {
+          setDataError(error instanceof Error ? error.message : 'Tidak dapat memuat transaksi.');
+        }
+      } finally {
+        if (isMounted) setIsLoadingData(false);
+      }
+    };
+
+    void loadPageData();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const filteredTransactions = useMemo(
     () =>
       transactions.filter((transaction) => {
-        const matchesSearch = transaction.description.toLowerCase().includes(search.trim().toLowerCase());
-        const matchesType = !typeFilter || transaction.type === typeFilter;
-        const matchesCategory = !categoryFilter || transaction.category === categoryFilter;
+        const matchesSearch = (transaction.description ?? '').toLowerCase().includes(search.trim().toLowerCase());
+        const matchesType = !typeFilter || transaction.direction === typeFilter;
+        const matchesCategory = !categoryFilter || String(transaction.categoryId) === categoryFilter;
         const matchesDate =
-          dateFilter === 'all' || transaction.date.startsWith('2026-12-');
+          dateFilter === 'all' || getDateInJakarta(transaction.datetime).startsWith(currentMonth);
         return matchesSearch && matchesType && matchesCategory && matchesDate;
       }),
-    [transactions, search, typeFilter, categoryFilter, dateFilter]
+    [transactions, search, typeFilter, categoryFilter, dateFilter, currentMonth]
   );
+  const monthlyTotals = useMemo(
+    () => transactions.reduce(
+      (totals, transaction) => {
+        if (!getDateInJakarta(transaction.datetime).startsWith(currentMonth)) return totals;
+        if (transaction.direction === 'Pemasukan') totals.income += transaction.amount;
+        else totals.expense += transaction.amount;
+        return totals;
+      },
+      { income: 0, expense: 0 }
+    ),
+    [transactions, currentMonth]
+  );
+  const netTotal = monthlyTotals.income - monthlyTotals.expense;
   const pageSize = 7;
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
   const visibleTransactions = filteredTransactions.slice((page - 1) * pageSize, page * pageSize);
-
-  const handleLogout = async () => {
-    setIsSigningOut(true);
-    setLogoutError('');
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      navigate('/', { replace: true });
-    } catch (error) {
-      setLogoutError(error instanceof Error ? error.message : 'Tidak dapat logout.');
-      setIsSigningOut(false);
-    }
-  };
 
   const resetFilters = () => {
     setSearch('');
     setTypeFilter('');
     setCategoryFilter('');
-    setDateFilter('december-2026');
+    setDateFilter('current-month');
     setPage(1);
   };
 
@@ -130,57 +175,81 @@ const TransactionsPage: React.FC = () => {
     setFormError('');
     setDraft({
       description: '',
-      date: '2026-12-09',
-      category: '',
-      type: 'Pengeluaran',
-      amount: 0,
+      date: getTodayInJakarta(),
+      categoryId: '',
+      amount: '',
     });
     setIsFormOpen(true);
   };
 
-  const openEditTransaction = (transaction: Transaction) => {
+  const openEditTransaction = (transaction: TransactionRecord) => {
     setEditingTransaction(transaction);
     setFormError('');
     setDraft({
-      description: transaction.description,
-      date: transaction.date,
-      category: transaction.category,
-      type: transaction.type,
-      amount: transaction.amount,
+      description: transaction.description ?? '',
+      date: getDateInJakarta(transaction.datetime),
+      categoryId: String(transaction.categoryId),
+      amount: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(transaction.amount),
     });
     setIsFormOpen(true);
   };
 
-  const saveTransaction = (event: FormEvent<HTMLFormElement>) => {
+  const saveTransaction = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft.description.trim() || !draft.category.trim() || draft.amount <= 0) {
+    const categoryId = Number(draft.categoryId);
+    const amount = parseAmountInput(draft.amount);
+    if (!draft.date || !Number.isInteger(categoryId) || !categories.some(({ id }) => id === categoryId) || !Number.isFinite(amount) || amount <= 0) {
       setFormError('Lengkapi semua data dan masukkan jumlah lebih dari nol.');
       return;
     }
 
-    if (editingTransaction) {
-      setTransactions((current) =>
-        current.map((transaction) =>
-          transaction.id === editingTransaction.id
-            ? { ...draft, id: transaction.id, description: draft.description.trim(), category: draft.category.trim() }
-            : transaction
-        )
-      );
-    } else {
-      setTransactions((current) => [
-        { ...draft, id: Date.now(), description: draft.description.trim(), category: draft.category.trim() },
-        ...current,
-      ]);
+    setIsSaving(true);
+    setFormError('');
+    try {
+      const input = {
+        categoryId,
+        amount,
+        date: draft.date,
+        description: draft.description,
+      };
+      if (editingTransaction) {
+        await updateTransaction(editingTransaction.id, input);
+      } else {
+        await createTransaction(input);
+      }
+
+      setIsFormOpen(false);
+      setEditingTransaction(null);
+      setPage(1);
+      showToast(editingTransaction ? 'Transaksi berhasil diperbarui.' : 'Transaksi berhasil ditambahkan.');
+      try {
+        setTransactions(await loadTransactions());
+        setDataError('');
+      } catch (error) {
+        setDataError(error instanceof Error ? error.message : 'Transaksi tersimpan, tetapi daftar gagal diperbarui.');
+      }
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Tidak dapat menyimpan transaksi.');
+    } finally {
+      setIsSaving(false);
     }
-    setIsFormOpen(false);
-    setPage(1);
   };
 
-  const confirmDeleteTransaction = () => {
+  const confirmDeleteTransaction = async () => {
     if (!deletingTransaction) return;
-    setTransactions((current) => current.filter(({ id }) => id !== deletingTransaction.id));
-    setDeletingTransaction(null);
-    setPage(1);
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteTransaction(deletingTransaction.id);
+      setTransactions((current) => current.filter(({ id }) => id !== deletingTransaction.id));
+      setDeletingTransaction(null);
+      setPage(1);
+      showToast('Transaksi berhasil dihapus.');
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Tidak dapat menghapus transaksi.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (isCheckingSession) {
@@ -198,31 +267,33 @@ const TransactionsPage: React.FC = () => {
     );
   }
 
+  if (isCheckingSession) return <PageSkeleton label="transaksi" />;
+
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[170px] flex-col border-r border-slate-100 bg-white px-3 py-5 lg:flex">
-        <Link to="/dashboard" className="flex items-center gap-2 px-0.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <TrendingUp size={19} />
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
+        <Link to="/dashboard" className="flex items-center gap-3 px-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
+            <TrendingUp size={21} />
           </span>
           <span>
-            <span className="block text-xs font-bold text-slate-800">Personal Finance</span>
-            <span className="block text-[9px] text-slate-500">&amp; Market Dashboard</span>
+            <span className="block text-sm font-bold tracking-wide text-[#142847]">FINANCE</span>
+            <span className="block text-[10px] leading-tight text-slate-500">&amp; Market Dashboard</span>
           </span>
         </Link>
-        <p className="mb-2 mt-7 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Ruang kerja</p>
+        <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
         <nav aria-label="Navigasi utama" className="space-y-1">
           {navigation.map(({ label, icon: Icon, to, count }) => {
-            const className = `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs ${
+            const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               label === 'Transaksi'
                 ? 'bg-blue-50 font-semibold text-blue-700'
-                : 'font-medium text-slate-600 hover:bg-slate-50'
+                : 'font-medium text-slate-500'
             }`;
             const content = (
               <>
-                <Icon size={15} strokeWidth={1.8} />
+                <Icon size={17} strokeWidth={1.8} />
                 <span className="flex-1">{label}</span>
-                {count && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9px] text-blue-700">{count}</span>}
+                {count && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">{count}</span>}
               </>
             );
             return to ? (
@@ -234,39 +305,23 @@ const TransactionsPage: React.FC = () => {
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-slate-100 pt-3">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-slate-600"><Clock3 size={13} /> Waktu Jakarta</p>
-          <p className="ml-5 mt-1 text-[9px] text-slate-400">WIB · UTC+7 / IDR</p>
+        <div className="mt-auto rounded-xl bg-slate-50 p-4">
+          <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-[170px]">
-      <header className="flex h-[50px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6">
-          <div className="text-[11px] text-slate-500">Ruang kerja <span className="px-2">/</span><span className="font-semibold text-slate-800">Transaksi</span></div>
-          <div className="flex items-center gap-3 text-[10px]">
-            <span className="hidden rounded-md bg-slate-50 px-2 py-1 text-slate-500 sm:block"><b className="text-blue-600">ID</b> / EN</span>
-            <button type="button" aria-label="Notifikasi" className="rounded-md bg-slate-50 p-1.5 text-slate-600"><Bell size={14} /></button>
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={isProfileMenuOpen}
-                aria-controls="transaction-profile-menu"
-                onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
-                className="flex items-center gap-2 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-200"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-[9px] font-bold text-blue-700">{displayName.slice(0, 2).toUpperCase()}</span>
-                <span className="hidden font-semibold text-slate-700 sm:block">{displayName}</span>
-                <ChevronDown size={12} className="text-slate-500" />
-              </button>
-              {isProfileMenuOpen && (
-                <div id="transaction-profile-menu" className="absolute right-0 top-full z-30 mt-2 w-40 rounded-lg border border-slate-100 bg-white p-2 shadow-lg">
-                  <button type="button" disabled={isSigningOut} onClick={handleLogout} className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60">
-                    {isSigningOut ? 'Logout...' : 'Logout'}
-                  </button>
-                  {logoutError && <p role="alert" className="px-3 py-2 text-[10px] text-red-600">{logoutError}</p>}
-                </div>
-              )}
-            </div>
+      <div className="min-h-screen lg:pl-64">
+      <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
+          <div className="text-xs text-slate-400">Dashboard <span className="px-2">/</span><span className="font-semibold text-slate-700">Transaksi</span></div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <button type="button" aria-label="Notifikasi" className="relative text-slate-500">
+              <Bell size={19} />
+              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+            </button>
+            <div className="hidden h-8 border-l border-slate-200 sm:block" />
+            <ProfileDropdown displayName={displayName} />
           </div>
         </header>
 
@@ -277,7 +332,7 @@ const TransactionsPage: React.FC = () => {
               <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Transaksi</h1>
               <p className="mt-1 text-[11px] text-slate-500">Temukan, tinjau, dan kelola seluruh riwayat transaksi Anda.</p>
             </div>
-            <button type="button" onClick={openNewTransaction} className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-blue-700">
+            <button type="button" disabled={isLoadingData || !categories.length} onClick={openNewTransaction} className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Plus size={14} /> Tambah transaksi
             </button>
           </div>
@@ -285,26 +340,48 @@ const TransactionsPage: React.FC = () => {
           <section aria-label="Ringkasan transaksi" className="mb-3.5 grid gap-3 sm:grid-cols-3">
             <article className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] text-slate-600">Total pemasukan</p>
-              <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">Rp24.500.000</p>
-              <span className="mt-1 inline-block rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">Bulan ini</span>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.income)}</p>}
+              <span className="mt-1 inline-block rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">{monthLabel}</span>
             </article>
             <article className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] text-slate-600">Total pengeluaran</p>
-              <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">Rp6.050.000</p>
-              <span className="mt-1 inline-block rounded-md bg-rose-50 px-2 py-1 text-[9px] font-semibold text-rose-700">Bulan ini</span>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.expense)}</p>}
+              <span className="mt-1 inline-block rounded-md bg-rose-50 px-2 py-1 text-[9px] font-semibold text-rose-700">{monthLabel}</span>
             </article>
             <article className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] text-slate-600">Selisih bersih</p>
-              <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">Rp18.450.000</p>
-              <span className="mt-1 inline-block rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-700">Surplus</span>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(netTotal)}</p>}
+              <span className={`mt-1 inline-block rounded-md px-2 py-1 text-[9px] font-semibold ${netTotal >= 0 ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'}`}>
+                {netTotal >= 0 ? 'Surplus' : 'Defisit'}
+              </span>
             </article>
           </section>
 
+          <DeferredSection
+            className="min-w-0"
+            fallback={
+              <div aria-hidden="true" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <SkeletonBlock className="h-4 w-36" />
+                <SkeletonBlock className="mt-2 h-3 w-24" />
+                <div className="my-4 grid gap-2 sm:grid-cols-5">
+                  {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-[31px] w-full" />)}
+                </div>
+                <div className="space-y-3 border-t border-slate-100 pt-4">
+                  {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-8 w-full" />)}
+                </div>
+              </div>
+            }
+          >
           <section aria-labelledby="transaction-history-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="transaction-history-title" className="text-sm font-bold text-[#1d3155]">Riwayat transaksi</h2>
-              <span className="text-[9px] text-slate-500">Desember 2026</span>
+              <span className="text-[9px] text-slate-500">{monthLabel}</span>
             </div>
+
+            {dataError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{dataError}</p>}
+            {!isLoadingData && !dataError && !categories.length && (
+              <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-[10px] text-amber-700">Kategori belum tersedia di database.</p>
+            )}
 
             <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(180px,1fr)_auto_auto_auto_auto]">
               <input
@@ -316,7 +393,7 @@ const TransactionsPage: React.FC = () => {
                 className="h-[31px] min-w-0 rounded-md border border-slate-200 px-3 text-[10px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
               />
               <select aria-label="Filter tanggal" value={dateFilter} onChange={(event) => { setDateFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
-                <option value="december-2026">1–9 Des 2026</option>
+                <option value="current-month">Bulan ini</option>
                 <option value="all">Semua tanggal</option>
               </select>
               <select aria-label="Filter jenis" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
@@ -326,7 +403,7 @@ const TransactionsPage: React.FC = () => {
               </select>
               <select aria-label="Filter kategori" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
                 <option value="">Semua kategori</option>
-                {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.description}</option>)}
               </select>
               <button type="button" onClick={resetFilters} className="h-[31px] rounded-md border border-slate-200 px-2.5 text-[10px] font-medium hover:bg-slate-50">Reset filter</button>
             </div>
@@ -344,29 +421,40 @@ const TransactionsPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
+                  {isLoadingData && (
+                    <tr>
+                      <td colSpan={6} className="px-3 py-4">
+                        <div className="space-y-3" aria-label="Memuat transaksi">
+                          {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-7 w-full" />)}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {visibleTransactions.map((transaction) => (
                     <tr key={transaction.id} className="border-b border-slate-100 last:border-0">
-                      <td className="whitespace-nowrap px-2.5 py-3.5 font-medium text-slate-800">{transaction.description}</td>
-                      <td className="whitespace-nowrap px-2.5 py-3.5 text-slate-600">{formatDate(transaction.date)}</td>
+                      <td className="whitespace-nowrap px-2.5 py-3.5 font-medium text-slate-800">{transaction.description || 'Tanpa deskripsi'}</td>
+                      <td className="whitespace-nowrap px-2.5 py-3.5 text-slate-600">{formatDate(transaction.datetime)}</td>
                       <td className="whitespace-nowrap px-2.5 py-3.5 text-slate-600">{transaction.category}</td>
                       <td className="px-2.5 py-3.5">
-                        <span className={`inline-block rounded-md px-2 py-1 text-[9px] font-semibold ${transaction.type === 'Pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                          {transaction.type}
+                        <span className={`inline-block rounded-md px-2 py-1 text-[9px] font-semibold ${transaction.direction === 'Pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                          {transaction.direction}
                         </span>
                       </td>
-                      <td className={`whitespace-nowrap px-2.5 py-3.5 text-right font-medium ${transaction.type === 'Pemasukan' ? 'text-emerald-700' : 'text-slate-800'}`}>
-                        {transaction.type === 'Pemasukan' ? '+' : '−'}{formatCurrency(transaction.amount)}
+                      <td className={`whitespace-nowrap px-2.5 py-3.5 text-right font-medium ${transaction.direction === 'Pemasukan' ? 'text-emerald-700' : 'text-slate-800'}`}>
+                        {transaction.direction === 'Pemasukan' ? '+' : '−'}{formatCurrency(transaction.amount)}
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-3.5">
                         <button type="button" onClick={() => openEditTransaction(transaction)} className="text-blue-700 hover:underline">Edit</button>
                         <span className="px-1 text-slate-300">·</span>
-                        <button type="button" onClick={() => setDeletingTransaction(transaction)} className="text-blue-700 hover:underline">Hapus</button>
+                        <button type="button" onClick={() => { setDeleteError(''); setDeletingTransaction(transaction); }} className="text-blue-700 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
-                  {visibleTransactions.length === 0 && (
+                  {!isLoadingData && visibleTransactions.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-3 py-10 text-center text-slate-500">Tidak ada transaksi yang sesuai dengan filter.</td>
+                      <td colSpan={6} className="px-3 py-10 text-center text-slate-500">
+                        {dataError ? 'Transaksi tidak dapat dimuat.' : 'Tidak ada transaksi yang sesuai dengan filter.'}
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -382,6 +470,7 @@ const TransactionsPage: React.FC = () => {
               </div>
             </div>
           </section>
+          </DeferredSection>
         </main>
       </div>
 
@@ -392,7 +481,7 @@ const TransactionsPage: React.FC = () => {
               <h2 id="transaction-form-title" className="text-base font-bold text-[#1d3155]">{editingTransaction ? 'Edit transaksi' : 'Tambah transaksi'}</h2>
               {editingTransaction && (
                 <p className="mt-1 text-[10px] text-slate-500">
-                  {editingTransaction.type} · {formatDate(editingTransaction.date)}
+                  {editingTransaction.direction} · {formatDate(editingTransaction.datetime)}
                 </p>
               )}
             </div>
@@ -404,10 +493,11 @@ const TransactionsPage: React.FC = () => {
                     <span className="mr-2 font-normal text-slate-500">Rp</span>
                     <input
                       required
-                      inputMode="numeric"
+                      type="text"
+                      inputMode="decimal"
                       aria-label="Nominal transaksi"
-                      value={new Intl.NumberFormat('id-ID').format(draft.amount || 0)}
-                      onChange={(event) => setDraft({ ...draft, amount: Number(event.target.value.replace(/\D/g, '')) || 0 })}
+                      value={draft.amount}
+                      onChange={(event) => setDraft({ ...draft, amount: formatAmountInput(event.target.value) })}
                       className="w-full bg-transparent text-[10px] font-normal text-slate-700 outline-none"
                     />
                   </span>
@@ -418,19 +508,20 @@ const TransactionsPage: React.FC = () => {
                 </label>
                 <label className="block text-[10px] font-semibold text-slate-800">
                   Kategori *
-                  <select required value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal outline-none focus:border-blue-400">
-                    {[...new Set([...categories, draft.category])].map((category) => <option key={category} value={category}>{category}</option>)}
+                  <select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal outline-none focus:border-blue-400">
+                    <option value="" disabled>Pilih kategori</option>
+                    {categories.map((category) => <option key={category.id} value={category.id}>{category.description}</option>)}
                   </select>
                 </label>
-                <label className={`block text-[10px] font-semibold text-slate-800 ${editingTransaction ? 'sm:col-span-1' : 'sm:col-span-2'}`}>
+                <label className="block text-[10px] font-semibold text-slate-800 sm:col-span-2">
                   Deskripsi
                   <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
                 </label>
               </div>
               {formError && <p role="alert" className="mt-2 text-[10px] text-red-600">{formError}</p>}
               <div className="mt-2.5 flex justify-end gap-2 border-t border-slate-100 pt-2.5">
-                <button type="button" onClick={() => setIsFormOpen(false)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700">Batal</button>
-                <button type="submit" className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">{editingTransaction ? 'Simpan perubahan' : 'Simpan transaksi'}</button>
+                <button type="button" disabled={isSaving} onClick={() => setIsFormOpen(false)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 disabled:opacity-50">Batal</button>
+                <button type="submit" disabled={isSaving} className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{isSaving ? 'Menyimpan...' : editingTransaction ? 'Simpan perubahan' : 'Simpan transaksi'}</button>
               </div>
             </form>
           </section>
@@ -441,15 +532,17 @@ const TransactionsPage: React.FC = () => {
           <section role="alertdialog" aria-modal="true" aria-labelledby="delete-transaction-title" aria-describedby="delete-transaction-description" className="w-full max-w-[340px] rounded-xl bg-white p-4 shadow-xl">
             <h2 id="delete-transaction-title" className="text-sm font-bold text-[#1d3155]">Hapus transaksi?</h2>
             <p id="delete-transaction-description" className="mt-2 text-[10px] leading-relaxed text-slate-600">
-              “{deletingTransaction.description}” ({formatCurrency(deletingTransaction.amount)}) akan dihapus. Tindakan ini tidak dapat dibatalkan.
+              “{deletingTransaction.description || 'Tanpa deskripsi'}” ({formatCurrency(deletingTransaction.amount)}) akan dihapus. Tindakan ini tidak dapat dibatalkan.
             </p>
+            {deleteError && <p role="alert" className="mt-2 text-[10px] text-red-600">{deleteError}</p>}
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={() => setDeletingTransaction(null)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-              <button type="button" onClick={confirmDeleteTransaction} className="rounded-md bg-red-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-red-700">Hapus transaksi</button>
+              <button type="button" disabled={isDeleting} onClick={() => setDeletingTransaction(null)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button>
+              <button type="button" disabled={isDeleting} onClick={confirmDeleteTransaction} className="rounded-md bg-red-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-red-700 disabled:opacity-50">{isDeleting ? 'Menghapus...' : 'Hapus transaksi'}</button>
             </div>
           </section>
         </div>
       )}
+      {toast && <ToastNotification key={toast.id} message={toast.message} />}
     </div>
   );
 };
