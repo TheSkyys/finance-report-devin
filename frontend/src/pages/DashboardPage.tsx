@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
+import { useMarketData } from '../hooks/useMarketData';
+import { getAppLanguage } from '../services/appLanguage';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import NotificationBell from '../components/NotificationBell';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
@@ -129,6 +132,45 @@ const DashboardSkeleton: React.FC = () => (
     </div>
   </div>
 );
+
+function DashboardMarketCard() {
+  const { cards, date, isLoading, refetch } = useMarketData(getAppLanguage());
+  if (isLoading) return <DashboardPanelSkeleton />;
+
+  return (
+    <article className="flex flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-[#213453]">Ikhtisar Pasar</h2>
+        {date && <span className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold uppercase text-blue-700">{date}</span>}
+      </div>
+      <div className="my-4 flex-1 divide-y divide-slate-100">
+        {cards.map(({ key, label, unit, value, negative, change }) => (
+          <div key={key} className="flex items-center justify-between gap-2 py-4">
+            <div className="flex items-center gap-2.5">
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${key === 'IDR/gram' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
+                {key === 'IDR/gram' ? 'Au' : '$'}
+              </span>
+              <div>
+                <p className="text-xs font-semibold">{label} · {key}</p>
+                <p className="text-[10px] text-slate-400">{unit}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-semibold">{value}</p>
+              <p className={`mt-1 text-[10px] ${negative ? 'text-rose-500' : 'text-emerald-600'}`}>{change}</p>
+            </div>
+          </div>
+        ))}
+        {!date && <p role="alert" className="py-4 text-xs">
+          Data pasar tidak tersedia. <button className="font-semibold text-blue-700" onClick={() => void refetch()}>Coba lagi</button>
+        </p>}
+      </div>
+      <Link to="/market" className="flex items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-blue-700">
+        Lihat ikhtisar pasar <ArrowRight size={13} />
+      </Link>
+    </article>
+  );
+}
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -248,18 +290,19 @@ const DashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
-        <Link to="/dashboard" className="flex items-center gap-3 px-2">
+      <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
+        <DesktopSidebarToggle />
+        <Link to="/dashboard" className="desktop-sidebar-brand flex items-center gap-3 px-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
             <TrendingUp size={21} />
           </span>
-          <span>
+          <span className="desktop-sidebar-brand-label">
             <span className="block text-sm font-bold tracking-wide text-[#142847]">FINANCE</span>
             <span className="block text-[10px] leading-tight text-slate-500">&amp; Market Dashboard</span>
           </span>
         </Link>
 
-        <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+        <p className="desktop-sidebar-heading mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
           Menu utama
         </p>
         <nav aria-label="Navigasi utama" className="space-y-1">
@@ -270,7 +313,7 @@ const DashboardPage: React.FC = () => {
             const content = (
               <>
                 <Icon size={17} strokeWidth={1.8} />
-                <span className="flex-1">{label}</span>
+                <span className="desktop-sidebar-label flex-1">{label}</span>
                 {label === 'Notifikasi' && <UnreadNotificationBadge />}
               </>
             );
@@ -292,14 +335,14 @@ const DashboardPage: React.FC = () => {
           })}
         </nav>
 
-        <div className="mt-auto rounded-xl bg-slate-50 p-4">
+        <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
           <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
           <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-64">
+      <div className="desktop-content min-h-screen lg:pl-64">
         <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
           <div className="flex items-center gap-3">
             <MobileNavigation />
@@ -486,41 +529,7 @@ const DashboardPage: React.FC = () => {
             className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.9fr)]"
             fallback={<><DashboardPanelSkeleton /><DashboardPanelSkeleton /></>}
           >
-            <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-[#213453]">Ikhtisar Pasar</h2>
-                  <p className="mt-1 text-[11px] text-slate-400">Informasi pasar pilihan</p>
-                </div>
-                <span className="rounded-md bg-slate-50 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-slate-400">Data contoh</span>
-              </div>
-              <div className="mt-4 divide-y divide-slate-100">
-                <div className="flex items-center justify-between py-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-[10px] font-bold text-amber-600">Au</span>
-                    <div><p className="text-xs font-semibold">Emas</p><p className="text-[10px] text-slate-400">Per gram</p></div>
-                  </div>
-                  <div className="text-right"><p className="text-xs font-semibold">Rp1.250.000</p><p className="mt-1 text-[10px] text-emerald-600">+0,8%</p></div>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-[10px] font-bold text-blue-600">IH</span>
-                    <div><p className="text-xs font-semibold">IHSG</p><p className="text-[10px] text-slate-400">Indeks saham</p></div>
-                  </div>
-                  <div className="text-right"><p className="text-xs font-semibold">7.245,32</p><p className="mt-1 text-[10px] text-rose-500">-0,3%</p></div>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-50 text-[10px] font-bold text-violet-600">₿</span>
-                    <div><p className="text-xs font-semibold">Bitcoin</p><p className="text-[10px] text-slate-400">BTC / IDR</p></div>
-                  </div>
-                  <div className="text-right"><p className="text-xs font-semibold">Rp1,52 M</p><p className="mt-1 text-[10px] text-emerald-600">+2,1%</p></div>
-                </div>
-              </div>
-              <Link to="/market" className="mt-2 flex w-full items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-blue-700">
-                Lihat ikhtisar pasar <ArrowRight size={13} />
-              </Link>
-            </article>
+            <DashboardMarketCard />
 
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between">
@@ -581,7 +590,7 @@ const DashboardPage: React.FC = () => {
             </article>
           </DeferredSection>
           <p className="mt-6 text-center text-[10px] text-slate-400">
-            Data keuangan mengikuti transaksi Anda. Informasi pasar masih berupa contoh.
+            Data keuangan mengikuti transaksi Anda.
           </p>
         </main>
       </div>

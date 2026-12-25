@@ -113,7 +113,7 @@ const LoginPage: React.FC = () => {
   return (
     <main className="flex min-h-screen w-full bg-white font-sans text-[#1b2f52]">
       <section className="flex min-h-screen w-full flex-col justify-between px-8 py-10 lg:w-[42.7%] lg:px-[clamp(3.25rem,6.65vw,6rem)]">
-        <header className="ui-scale-90 flex items-center gap-2.5">
+        <header className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
             <TrendingUp aria-hidden="true" size={20} strokeWidth={2.5} />
           </div>
@@ -123,7 +123,7 @@ const LoginPage: React.FC = () => {
           </div>
         </header>
 
-        <div className="ui-scale-90 mx-auto w-full max-w-[600px] py-10 lg:mx-0 lg:py-0">
+        <div className="mx-auto w-full max-w-2xl py-10 lg:py-0">
           <div className="mb-8">
             <span className="text-xs font-bold tracking-[0.16em] text-blue-600">AKSES AKUN</span>
             <h1 className="mt-4 text-[clamp(2.25rem,3vw,3rem)] font-bold leading-tight text-[#1b2f52]">
@@ -196,7 +196,7 @@ const LoginPage: React.FC = () => {
           <p className="mt-4 text-xs text-slate-500">Akses hanya untuk akun yang sudah terdaftar.</p>
         </div>
 
-        <footer className="ui-scale-90 flex items-center justify-between text-xs font-medium">
+        <footer className="flex items-center justify-between text-xs font-medium">
           <div className="flex items-center gap-2">
             <span className="text-blue-600">ID</span>
             <span className="text-slate-300">/</span>
@@ -207,7 +207,7 @@ const LoginPage: React.FC = () => {
       </section>
 
       <aside className="hidden flex-1 items-center justify-center bg-[#1a2e51] px-16 py-16 text-white lg:flex">
-        <div className="ui-scale-90 w-full max-w-[900px]">
+        <div className="w-full max-w-[1000px]">
           <div className="mb-7 w-fit rounded-md bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200">
             KEUANGAN PRIBADI&nbsp; / &nbsp;DATA PASAR
           </div>

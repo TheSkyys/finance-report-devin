@@ -12,6 +12,7 @@ import {
 import { Link } from 'react-router-dom';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import { PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import { useProfileUsername } from '../hooks/useProfileUsername';
 import { AppLanguage, getAppLanguage, setAppLanguage } from '../services/appLanguage';
@@ -316,17 +317,18 @@ const NotificationsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
-        <Link to="/dashboard" className="flex items-center gap-3 px-2">
+      <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
+        <DesktopSidebarToggle />
+        <Link to="/dashboard" className="desktop-sidebar-brand flex items-center gap-3 px-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
             <TrendingUp size={21} />
           </span>
-          <span>
+          <span className="desktop-sidebar-brand-label">
             <span className="block text-sm font-bold tracking-wide text-[#142847]">FINANCE</span>
             <span className="block text-[10px] leading-tight text-slate-500">&amp; Market Dashboard</span>
           </span>
         </Link>
-        <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{t.workspace}</p>
+        <p className="desktop-sidebar-heading mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{t.workspace}</p>
         <nav aria-label={t.workspace} className="space-y-1">
           {navigation.map(({ label, icon: Icon, to, active }, index) => {
             const navLabel = t.nav[index];
@@ -336,7 +338,7 @@ const NotificationsPage: React.FC = () => {
             const content = (
               <>
                 <Icon size={17} strokeWidth={1.8} />
-                <span className="flex-1">{navLabel}</span>
+                <span className="desktop-sidebar-label flex-1">{navLabel}</span>
                 {index === 4 && unreadCount > 0 && (
                   <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1 text-[10px] font-bold text-blue-700">
                     {unreadCount}
@@ -353,14 +355,14 @@ const NotificationsPage: React.FC = () => {
             );
           })}
         </nav>
-        <div className="mt-auto rounded-xl bg-slate-50 p-4">
+        <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">{language === 'id' ? 'Waktu lokal' : 'Local time'}</p>
           <p className="mt-1 text-sm font-bold text-[#213453]">{language === 'id' ? 'Jakarta, WIB' : 'Jakarta, Indonesia'}</p>
           <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-64">
+      <div className="desktop-content min-h-screen lg:pl-64">
         <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
           <div className="flex items-center gap-3">
             <MobileNavigation language={language} />
@@ -393,34 +395,34 @@ const NotificationsPage: React.FC = () => {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6 sm:py-7">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[1500px] flex-col px-4 py-7 sm:px-8 sm:py-9">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">{t.eyebrow}</p>
-              <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">{t.title}</h1>
-              <p className="mt-1 text-[11px] text-slate-500">{t.description}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">{t.eyebrow}</p>
+              <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-[#172d4d]">{t.title}</h1>
+              <p className="mt-1.5 text-sm text-slate-500">{t.description}</p>
             </div>
             <button
               type="button"
               onClick={handleMarkAllRead}
               disabled={!unreadCount || isMarkingAll || updatingId !== null}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[10px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isMarkingAll ? t.markingAll : t.markAll}
             </button>
           </div>
 
           {profileError && (
-            <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">
+            <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">
               {t.profileError} {profileError}
             </p>
           )}
           {errorMessage && (
-            <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{errorMessage}</p>
+            <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{errorMessage}</p>
           )}
 
-          <section aria-label="Daftar notifikasi" className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
-            <div role="group" aria-label={t.filterGroup} className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
+          <section aria-label="Daftar notifikasi" className="flex flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <div role="group" aria-label={t.filterGroup} className="flex flex-wrap gap-2 border-b border-slate-100 pb-5">
               {([
                 { value: 'all', label: t.filters[0] },
                 { value: 'unread', label: `${t.filters[1]} (${unreadCount})` },
@@ -431,7 +433,7 @@ const NotificationsPage: React.FC = () => {
                   type="button"
                   aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
-                  className={`h-8 rounded-md border px-3 text-[10px] font-semibold ${
+                  className={`h-10 rounded-md border px-3 sm:px-5 text-[13px] font-semibold ${
                     filter === value
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -443,7 +445,7 @@ const NotificationsPage: React.FC = () => {
             </div>
 
             {isLoading ? (
-              <div aria-label={t.loading} aria-busy="true" className="space-y-3 pt-3">
+              <div aria-label={t.loading} aria-busy="true" className="space-y-5 pt-5">
                 {Array.from({ length: 3 }, (_, index) => (
                   <div key={index} className="flex items-center gap-3 rounded-lg bg-slate-50 p-4">
                     <SkeletonBlock className="h-8 w-8 shrink-0 rounded-lg" />
@@ -457,44 +459,44 @@ const NotificationsPage: React.FC = () => {
                 ))}
               </div>
             ) : groupedNotifications.length ? (
-              <div className="space-y-3 pt-3">
+              <div className="space-y-5 pt-5">
                 {groupedNotifications.map(({ label, notifications: group }) => (
-                  <section key={label} aria-labelledby={`notification-group-${label}`} className="space-y-2.5">
-                    <h2 id={`notification-group-${label}`} className="text-[10px] font-semibold text-slate-500">{label}</h2>
+                  <section key={label} aria-labelledby={`notification-group-${label}`} className="space-y-3">
+                    <h2 id={`notification-group-${label}`} className="text-[13px] font-semibold text-slate-500">{label}</h2>
                     {group.map((notification) => {
                       const exceeded = notification.type === 'monthly_limit_exceeded';
                       return (
                         <article
                           key={notification.id}
-                          className={`flex flex-col gap-3 rounded-lg p-3 sm:flex-row sm:items-center sm:px-4 ${
+                          className={`flex flex-col gap-4 rounded-lg p-4 sm:flex-row sm:items-center sm:p-5 ${
                             notification.is_read ? 'bg-slate-50' : 'bg-blue-50/70'
                           }`}
                         >
-                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
                             exceeded ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'
                           }`}>
-                            <AlertTriangle size={16} aria-hidden="true" />
+                            <AlertTriangle size={20} aria-hidden="true" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-[11px] font-bold text-[#1d3155]">{getNotificationTitle(notification, language)}</h3>
-                            <p className="mt-1 text-[10px] leading-relaxed text-slate-600">{getNotificationMessage(notification, language)}</p>
-                            <p className="mt-1 text-[9px] text-slate-500">
+                            <h3 className="text-sm font-bold text-[#1d3155]">{getNotificationTitle(notification, language)}</h3>
+                            <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{getNotificationMessage(notification, language)}</p>
+                            <p className="mt-1 text-xs text-slate-500">
                               {formatNotificationTime(notification.created_at, label !== t.today, language)}
                             </p>
                           </div>
-                          <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:w-28 sm:flex-col sm:items-stretch sm:gap-1">
+                          <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:w-36 sm:flex-col sm:items-stretch sm:gap-1">
                             {notification.is_read ? (
-                              <span className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-[9px] font-semibold text-slate-600">
+                              <span className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-semibold text-slate-600">
                                 {t.read}
                               </span>
                             ) : (
                               <>
-                                <span className="text-[9px] font-semibold text-blue-700 sm:text-center">{t.unread}</span>
+                                <span className="text-xs font-semibold text-blue-700 sm:text-center">{t.unread}</span>
                                 <button
                                   type="button"
                                   disabled={updatingId !== null || isMarkingAll}
                                   onClick={() => void handleMarkRead(notification.id)}
-                                  className="rounded-md px-2 py-1 text-[9px] font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 sm:text-center"
+                                  className="rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 sm:text-center"
                                 >
                                   {updatingId === notification.id ? t.updating : t.markRead}
                                 </button>
@@ -508,7 +510,7 @@ const NotificationsPage: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <p role="status" className="py-12 text-center text-[11px] text-slate-500">
+              <p role="status" className="grid min-h-56 flex-1 place-items-center py-12 text-center text-sm text-slate-500">
                 {errorMessage && !notifications.length
                   ? t.unavailable
                   : filter === 'unread'
@@ -520,7 +522,7 @@ const NotificationsPage: React.FC = () => {
             )}
           </section>
 
-          <p className="mt-3 text-[9px] text-slate-500">{t.timezone}</p>
+          <p className="mt-3 text-xs text-slate-500">{t.timezone}</p>
         </main>
       </div>
     </div>

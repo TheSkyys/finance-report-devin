@@ -3,7 +3,7 @@ import { ChevronDown, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
 
-const ProfileDropdown: React.FC<{ displayName: string; compact?: boolean }> = ({ displayName, compact }) => {
+const ProfileDropdown: React.FC<{ displayName: string }> = ({ displayName }) => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -32,12 +32,12 @@ const ProfileDropdown: React.FC<{ displayName: string; compact?: boolean }> = ({
         onClick={() => setIsOpen((open) => !open)}
         className="flex items-center gap-2.5 rounded-lg text-left focus:outline-none focus:ring-2 focus:ring-blue-200"
       >
-        <span className={`flex items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700 ${compact ? 'h-7 w-7 text-[10px]' : 'h-9 w-9 text-sm'}`}>
-          {compact ? displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() : displayName.slice(0, 1).toUpperCase()}
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+          {displayName.slice(0, 1).toUpperCase()}
         </span>
         <span className="hidden sm:block">
           <span className="block max-w-40 truncate text-xs font-semibold text-slate-700">{displayName}</span>
-          {!compact && <span className="block text-[10px] text-slate-400">Akun personal</span>}
+          <span className="block text-[10px] text-slate-400">Akun personal</span>
         </span>
         <ChevronDown size={14} className="hidden text-slate-400 sm:block" />
       </button>

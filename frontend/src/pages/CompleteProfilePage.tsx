@@ -103,7 +103,7 @@ const CompleteProfilePage: React.FC = () => {
   if (isCheckingSession) {
     return (
       <main aria-label="Memeriksa sesi" aria-busy="true" className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <section className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg">
+        <section className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-lg sm:p-10 lg:p-12">
           <SkeletonBlock className="h-7 w-56" />
           <SkeletonBlock className="mt-3 h-4 w-full" />
           <SkeletonBlock className="mt-2 h-4 w-3/4" />
@@ -123,13 +123,13 @@ const CompleteProfilePage: React.FC = () => {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <section className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg">
-        <h1 className="text-2xl font-bold text-[#1b2f52]">Lengkapi profil Anda</h1>
-        <p className="mt-2 text-sm text-slate-500">
+      <section className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-lg sm:p-10 lg:p-12">
+        <h1 className="text-2xl font-bold text-[#1b2f52] sm:text-3xl">Lengkapi profil Anda</h1>
+        <p className="mt-2 text-sm text-slate-500 sm:text-base">
           Isi nama lengkap, username, dan nomor telepon untuk melanjutkan.
         </p>
 
-        <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div>
             <label htmlFor="full_name" className="mb-2 block text-sm font-semibold text-slate-700">
               Nama lengkap

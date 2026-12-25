@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import MobileNavigation from '../components/LazyMobileNavigation';
+import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import NotificationBell from '../components/NotificationBell';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
@@ -291,17 +292,18 @@ const TransactionsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-[#213453]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
-        <Link to="/dashboard" className="flex items-center gap-3 px-2">
+      <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-100 bg-white px-5 py-6 lg:flex">
+        <DesktopSidebarToggle />
+        <Link to="/dashboard" className="desktop-sidebar-brand flex items-center gap-3 px-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
             <TrendingUp size={21} />
           </span>
-          <span>
+          <span className="desktop-sidebar-brand-label">
             <span className="block text-sm font-bold tracking-wide text-[#142847]">FINANCE</span>
             <span className="block text-[10px] leading-tight text-slate-500">&amp; Market Dashboard</span>
           </span>
         </Link>
-        <p className="mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
+        <p className="desktop-sidebar-heading mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu utama</p>
         <nav aria-label="Navigasi utama" className="space-y-1">
           {navigation.map(({ label, icon: Icon, to }) => {
             const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
@@ -312,7 +314,7 @@ const TransactionsPage: React.FC = () => {
             const content = (
               <>
                 <Icon size={17} strokeWidth={1.8} />
-                <span className="flex-1">{label}</span>
+                <span className="desktop-sidebar-label flex-1">{label}</span>
                 {label === 'Notifikasi' && <UnreadNotificationBadge />}
               </>
             );
@@ -325,14 +327,14 @@ const TransactionsPage: React.FC = () => {
             );
           })}
         </nav>
-        <div className="mt-auto rounded-xl bg-slate-50 p-4">
+        <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
           <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
           <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-64">
+      <div className="desktop-content min-h-screen lg:pl-64">
       <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
           <div className="flex items-center gap-3">
             <MobileNavigation />
