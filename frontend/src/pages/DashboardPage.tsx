@@ -37,7 +37,7 @@ const navigation = [
   { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
   { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
   { label: 'Notifikasi', icon: Bell, to: '/notifications' },
-  { label: 'Ikhtisar Pasar', icon: TrendingUp },
+  { label: 'Ikhtisar Pasar', icon: TrendingUp, to: '/market' },
   { label: 'Pengaturan', icon: Settings, to: '/settings' },
 ];
 
@@ -517,9 +517,9 @@ const DashboardPage: React.FC = () => {
                   <div className="text-right"><p className="text-xs font-semibold">Rp1,52 M</p><p className="mt-1 text-[10px] text-emerald-600">+2,1%</p></div>
                 </div>
               </div>
-              <button type="button" className="mt-2 flex w-full items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-blue-700">
+              <Link to="/market" className="mt-2 flex w-full items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-blue-700">
                 Lihat ikhtisar pasar <ArrowRight size={13} />
-              </button>
+              </Link>
             </article>
 
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">

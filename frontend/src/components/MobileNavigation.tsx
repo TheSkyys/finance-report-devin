@@ -17,14 +17,14 @@ type MobileNavigationProps = {
   language?: AppLanguage;
 };
 
-const navigation = [
+export const navigation = [
   { to: '/dashboard', label: { id: 'Ringkasan', en: 'Overview' }, icon: LayoutDashboard },
   { to: '/transactions', label: { id: 'Transaksi', en: 'Transactions' }, icon: Receipt },
   { to: '/income', label: { id: 'Pemasukan', en: 'Income' }, icon: ArrowDownRight },
   { to: '/expenses', label: { id: 'Pengeluaran', en: 'Expenses' }, icon: ArrowUpRight },
   { to: '/notifications', label: { id: 'Notifikasi', en: 'Notifications' }, icon: Bell },
+  { to: '/market', label: { id: 'Ikhtisar Pasar', en: 'Market Overview' }, icon: TrendingUp },
   { to: '/settings', label: { id: 'Pengaturan', en: 'Settings' }, icon: Settings },
-  { label: { id: 'Ikhtisar Pasar', en: 'Market Overview' }, icon: TrendingUp },
 ];
 
 const MobileNavigation: React.FC<MobileNavigationProps> = ({ language = 'id' }) => {
@@ -85,7 +85,7 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({ language = 'id' }) 
                 const className = `flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${
                   active ? 'bg-blue-50 font-semibold text-blue-700' : 'font-medium text-slate-600 hover:bg-slate-50'
                 }`;
-                return to ? (
+                return (
                   <Link
                     key={to}
                     to={to}
@@ -96,11 +96,6 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({ language = 'id' }) 
                     <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
                     {label[language]}
                   </Link>
-                ) : (
-                  <div key={label.id} aria-disabled="true" className={`${className} text-slate-400`}>
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                    {label[language]}
-                  </div>
                 );
               })}
             </nav>

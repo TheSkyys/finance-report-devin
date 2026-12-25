@@ -10,6 +10,7 @@ import SettingsPage from './pages/SettingsPage';
 import { PageSkeleton } from './components/LoadingStates';
 
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const MarketPage = lazy(() => import('./pages/MarketPage'));
 
 export default function App() {
   return (
@@ -29,6 +30,11 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route path="/market" element={
+          <Suspense fallback={<PageSkeleton label="ikhtisar pasar" />}>
+            <MarketPage />
+          </Suspense>
+        } />
         <Route path="/settings" element={<SettingsPage />} />
       </Routes>
     </BrowserRouter>

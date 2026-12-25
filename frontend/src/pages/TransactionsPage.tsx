@@ -47,7 +47,7 @@ const navigation = [
   { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
   { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
   { label: 'Notifikasi', icon: Bell, to: '/notifications' },
-  { label: 'Ikhtisar Pasar', icon: TrendingUp },
+  { label: 'Ikhtisar Pasar', icon: TrendingUp, to: '/market' },
   { label: 'Pengaturan', icon: Settings, to: '/settings' },
 ];
 

@@ -53,7 +53,7 @@ const IncomePage: React.FC = () => {
     { label: 'Pemasukan', icon: ArrowDownRight, to: '/income', active: true },
     { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
     { label: 'Notifikasi', icon: Bell, to: '/notifications' },
-    { label: 'Ikhtisar Pasar', icon: TrendingUp },
+    { label: 'Ikhtisar Pasar', icon: TrendingUp, to: '/market' },
     { label: 'Pengaturan', icon: Settings, to: '/settings' },
   ];
 
