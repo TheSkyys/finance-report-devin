@@ -15,7 +15,7 @@ import MobileNavigation from '../components/LazyMobileNavigation';
 import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import { PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import { useProfileUsername } from '../hooks/useProfileUsername';
-import { AppLanguage, getAppLanguage, setAppLanguage } from '../services/appLanguage';
+import { AppLanguage, Preferences, timeZones } from '../services/appLanguage';
 import {
   getCurrentUserId,
   loadNotifications,
@@ -24,7 +24,6 @@ import {
   NotificationRecord,
   subscribeToNotifications,
 } from '../services/notifications';
-import { getTodayInJakarta } from '../services/transactions';
 
 type NotificationFilter = 'all' | 'unread' | 'read';
 
@@ -59,9 +58,8 @@ const copy = {
     reachedFallback: (month: string) => `Pengeluaran bulan ini telah mencapai batas untuk ${month}.`,
     exceededFallback: (month: string) => `Pengeluaran bulan ini telah melampaui batas untuk ${month}.`,
     profileError: 'Gagal memuat profil:',
-    timezone: 'Zona waktu notifikasi: Asia/Jakarta (WIB).',
+    timezone: 'Zona waktu notifikasi:',
     language: 'Bahasa tampilan notifikasi',
-    wib: 'WIB',
     sessionError: 'Sesi login tidak ditemukan. Silakan login kembali.',
     loadError: 'Tidak dapat memuat notifikasi.',
     updateError: 'Tidak dapat memperbarui notifikasi.',
@@ -96,9 +94,8 @@ const copy = {
     reachedFallback: (month: string) => `Monthly spending reached the limit for ${month}.`,
     exceededFallback: (month: string) => `Monthly spending exceeded the limit for ${month}.`,
     profileError: 'Could not load profile:',
-    timezone: 'Notification time zone: Asia/Jakarta (WIB).',
+    timezone: 'Notification time zone:',
     language: 'Notification display language',
-    wib: 'WIB',
     sessionError: 'Login session was not found. Please sign in again.',
     loadError: 'Unable to load notifications.',
     updateError: 'Unable to update notifications.',
@@ -115,37 +112,32 @@ const navigation = [
   { label: 'Pengaturan', icon: Settings, to: '/settings' },
 ];
 
-const getYesterdayInJakarta = () => {
-  const yesterday = new Date(`${getTodayInJakarta()}T00:00:00Z`);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  return yesterday.toISOString().slice(0, 10);
-};
-
-const getDayLabel = (datetime: string, language: AppLanguage) => {
-  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date(datetime));
-  if (day === getTodayInJakarta()) return copy[language].today;
-  if (day === getYesterdayInJakarta()) return copy[language].yesterday;
+const getDayLabel = (datetime: string, { language, timezone }: Preferences) => {
+  const format = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone });
+  const day = format.format(new Date(datetime));
+  if (day === format.format(new Date())) return copy[language].today;
+  if (day === format.format(new Date(Date.now() - 86400000))) return copy[language].yesterday;
   return copy[language].earlier;
 };
 
-const formatNotificationTime = (datetime: string, includeDate: boolean, language: AppLanguage) => {
+const formatNotificationTime = (datetime: string, includeDate: boolean, { language, timezone }: Preferences) => {
   const date = new Date(datetime);
   const locale = language === 'id' ? 'id-ID' : 'en-US';
   const time = new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-    timeZone: 'Asia/Jakarta',
+    timeZone: timezone,
   }).format(date);
-  if (!includeDate) return `${time} ${copy[language].wib}`;
+  if (!includeDate) return `${time} ${timeZones[timezone].zone}`;
 
   const dateLabel = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'Asia/Jakarta',
+    timeZone: timezone,
   }).format(date);
-  return `${dateLabel} · ${time} ${copy[language].wib}`;
+  return `${dateLabel} · ${time} ${timeZones[timezone].zone}`;
 };
 
 const formatCurrency = (amount: number, language: AppLanguage) =>
@@ -202,8 +194,9 @@ const NotificationsPage: React.FC = () => {
     displayName,
     isLoading: isCheckingSession,
     errorMessage: profileError,
+    preferences, changeLanguage, languageError, localTime,
   } = useProfileUsername();
-  const [language, setLanguage] = useState<AppLanguage>(getAppLanguage);
+  const { language, timezone } = preferences;
   const t = copy[language];
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [filter, setFilter] = useState<NotificationFilter>('all');
@@ -261,10 +254,6 @@ const NotificationsPage: React.FC = () => {
     };
   }, [isCheckingSession]);
 
-  const handleLanguageChange = (nextLanguage: AppLanguage) => {
-    setAppLanguage(nextLanguage);
-    setLanguage(nextLanguage);
-  };
   const unreadCount = notifications.filter(({ is_read }) => !is_read).length;
   const visibleNotifications = useMemo(
     () => notifications.filter(({ is_read }) => (
@@ -275,7 +264,7 @@ const NotificationsPage: React.FC = () => {
   const groupedNotifications = useMemo(() => {
     const groups = new Map<string, NotificationRecord[]>();
     visibleNotifications.forEach((notification) => {
-      const label = getDayLabel(notification.created_at, language);
+      const label = getDayLabel(notification.created_at, preferences);
       const group = groups.get(label);
       if (group) group.push(notification);
       else groups.set(label, [notification]);
@@ -283,7 +272,7 @@ const NotificationsPage: React.FC = () => {
     return [t.today, t.yesterday, t.earlier]
       .filter((label) => groups.has(label))
       .map((label) => ({ label, notifications: groups.get(label) ?? [] }));
-  }, [visibleNotifications, language, t]);
+  }, [visibleNotifications, preferences, t]);
 
   const handleMarkRead = async (id: string) => {
     setUpdatingId(id);
@@ -357,8 +346,8 @@ const NotificationsPage: React.FC = () => {
         </nav>
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">{language === 'id' ? 'Waktu lokal' : 'Local time'}</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">{language === 'id' ? 'Jakarta, WIB' : 'Jakarta, Indonesia'}</p>
-          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +{localTime.offset}</p>
         </div>
       </aside>
 
@@ -377,7 +366,7 @@ const NotificationsPage: React.FC = () => {
                   key={option}
                   type="button"
                   aria-pressed={language === option}
-                  onClick={() => handleLanguageChange(option)}
+                  onClick={() => changeLanguage(option)}
                   className={`rounded px-2 py-1 text-[9px] font-semibold ${
                     language === option ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'
                   }`}
@@ -412,6 +401,7 @@ const NotificationsPage: React.FC = () => {
             </button>
           </div>
 
+          {languageError && <p role="alert" className="text-sm text-red-600">{languageError}</p>}
           {profileError && (
             <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">
               {t.profileError} {profileError}
@@ -481,7 +471,7 @@ const NotificationsPage: React.FC = () => {
                             <h3 className="text-sm font-bold text-[#1d3155]">{getNotificationTitle(notification, language)}</h3>
                             <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{getNotificationMessage(notification, language)}</p>
                             <p className="mt-1 text-xs text-slate-500">
-                              {formatNotificationTime(notification.created_at, label !== t.today, language)}
+                              {formatNotificationTime(notification.created_at, label !== t.today, preferences)}
                             </p>
                           </div>
                           <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:w-36 sm:flex-col sm:items-stretch sm:gap-1">
@@ -522,7 +512,7 @@ const NotificationsPage: React.FC = () => {
             )}
           </section>
 
-          <p className="mt-3 text-xs text-slate-500">{t.timezone}</p>
+          <p className="mt-3 text-xs text-slate-500">{t.timezone} {timezone} ({localTime.zone}).</p>
         </main>
       </div>
     </div>

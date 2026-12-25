@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 
 export const SkeletonBlock: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -41,8 +42,10 @@ export const DeferredSection: React.FC<{
   );
 };
 
-export const PageSkeleton: React.FC<{ label: string }> = ({ label }) => (
-  <div aria-label={`Memuat ${label}`} aria-busy="true" className="min-h-screen bg-[#f6f8fc]">
+export const PageSkeleton: React.FC<{ label: string }> = ({ label }) => {
+  const { t } = useTranslation();
+  return (
+  <div aria-label={`${t('Memuat')} ${t(label)}`} aria-busy="true" className="min-h-screen bg-[#f6f8fc]">
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-5 border-r border-slate-100 bg-white px-6 py-7 lg:flex">
       <SkeletonBlock className="h-10 w-40" />
       <div className="mt-8 space-y-4">
@@ -83,4 +86,5 @@ export const PageSkeleton: React.FC<{ label: string }> = ({ label }) => (
       </main>
     </div>
   </div>
-);
+  );
+};

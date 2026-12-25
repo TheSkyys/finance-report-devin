@@ -10,7 +10,6 @@ import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import { PageSkeleton, SkeletonBlock } from '../components/LoadingStates';
 import { useProfileUsername } from '../hooks/useProfileUsername';
-import { getAppLanguage, setAppLanguage } from '../services/appLanguage';
 import { MarketSymbol, useMarketData } from '../hooks/useMarketData';
 
 const periods = { '7D': 7, '30D': 30, '90D': 90, '1Y': 365 };
@@ -21,8 +20,8 @@ const icons: Record<string, typeof Clock> = {
 };
 
 export default function MarketPage() {
-  const { displayName, fullName, isLoading } = useProfileUsername();
-  const [language, setLanguage] = useState(getAppLanguage);
+  const { displayName, fullName, isLoading, preferences, changeLanguage, languageError, localTime } = useProfileUsername();
+  const { language } = preferences;
   const [symbol, setSymbol] = useState<MarketSymbol>('IDR/gram');
   const [period, setPeriod] = useState<keyof typeof periods>('30D');
   const { cards, date, history, dateLabel, price, isLoading: loadingMarket, refetch } = useMarketData(language);
@@ -55,9 +54,9 @@ export default function MarketPage() {
           })}
         </nav>
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
-          <p className="text-[11px] font-semibold text-slate-500"><Clock size={13} className="mr-1 inline" />{id ? 'Waktu Jakarta' : 'Jakarta time'}</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
-          <p className="mt-1 text-[11px] text-slate-400">WIB · UTC+7 / IDR</p>
+          <p className="text-[11px] font-semibold text-slate-500"><Clock size={13} className="mr-1 inline" />{id ? 'Waktu lokal' : 'Local time'}</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">{localTime.zone} · UTC+{localTime.offset} / IDR</p>
         </div>
       </aside>
 
@@ -71,7 +70,7 @@ export default function MarketPage() {
             <div className="flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-semibold text-[#53698a]">
               {(['id', 'en'] as const).map(option => (
                 <button key={option} aria-pressed={language === option} className="uppercase aria-pressed:text-blue-700 last:before:mr-1.5 last:before:text-slate-400 last:before:content-['/']"
-                  onClick={() => { setLanguage(option); setAppLanguage(option); }}>{option}</button>
+                  onClick={() => changeLanguage(option)}>{option}</button>
               ))}
             </div>
             <NotificationBell />
@@ -81,6 +80,7 @@ export default function MarketPage() {
         </header>
 
         <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[1500px] flex-col gap-4 px-4 py-7 sm:px-8 sm:py-9">
+          {languageError && <p role="alert" className="text-sm text-red-600">{languageError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[9px] font-bold tracking-[.16em] text-blue-600">06 &nbsp;/&nbsp; {id ? 'DATA PASAR' : 'MARKET DATA'}</p>
@@ -148,7 +148,8 @@ export default function MarketPage() {
                       <YAxis domain={['auto', 'auto']} width={symbol === 'IDR/gram' ? 80 : 66} tickCount={5} axisLine={false}
                         tickLine={false} tick={{ fill: '#435b80', textAnchor: 'start', dx: symbol === 'IDR/gram' ? -72 : -58 }}
                         tickFormatter={value => price(symbol, value, 0)} />
-                      <Tooltip labelFormatter={d => dateLabel(d, true)} formatter={value => price(symbol, Number(value))} />
+                      <Tooltip labelFormatter={d => dateLabel(d, true)} formatter={value => price(symbol, Number(value))}
+                        contentStyle={{ backgroundColor: 'var(--panel, white)', borderColor: 'var(--divider, #ccc)' }} />
                       <Area dataKey={symbol} type="linear" stroke="#bd810b" strokeWidth={2.3} fill="url(#gold)" isAnimationActive={false}
                         dot={({ cx, cy, index }) => <circle key={index} cx={cx} cy={cy} r={index === data.length - 1 ? 4 : 0} fill="#b5831d" />} />
                     </AreaChart>

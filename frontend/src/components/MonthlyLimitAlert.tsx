@@ -4,13 +4,13 @@ import { AlertTriangle } from 'lucide-react';
 type MonthlyLimitAlertProps = {
   amount: number;
   limit: number;
+  language: 'id' | 'en';
+  formatCurrency: (amount: number) => string;
   onClose: (dontShowAgain: boolean) => void;
 };
 
-const formatCurrency = (amount: number) =>
-  `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
-
-const MonthlyLimitAlert: React.FC<MonthlyLimitAlertProps> = ({ amount, limit, onClose }) => {
+const MonthlyLimitAlert: React.FC<MonthlyLimitAlertProps> = ({ amount, limit, language, formatCurrency, onClose }) => {
+  const id = language === 'id';
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   return (
@@ -28,11 +28,12 @@ const MonthlyLimitAlert: React.FC<MonthlyLimitAlertProps> = ({ amount, limit, on
           </span>
           <div>
             <h2 id="monthly-limit-alert-title" className="text-sm font-bold text-[#1d3155]">
-              Limit bulanan terlampaui
+              {id ? 'Limit bulanan terlampaui' : 'Monthly limit exceeded'}
             </h2>
             <p id="monthly-limit-alert-description" className="mt-2 text-[11px] leading-relaxed text-slate-600">
-              Pengeluaran bulan ini sebesar {formatCurrency(amount)} telah melewati limit{' '}
-              {formatCurrency(limit)} sebesar {formatCurrency(amount - limit)}.
+              {id
+                ? `Pengeluaran bulan ini sebesar ${formatCurrency(amount)} telah melewati limit ${formatCurrency(limit)} sebesar ${formatCurrency(amount - limit)}.`
+                : `Spending this month totals ${formatCurrency(amount)}, exceeding your ${formatCurrency(limit)} limit by ${formatCurrency(amount - limit)}.`}
             </p>
           </div>
         </div>
@@ -43,7 +44,7 @@ const MonthlyLimitAlert: React.FC<MonthlyLimitAlertProps> = ({ amount, limit, on
             onChange={(event) => setDontShowAgain(event.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
           />
-          Don&apos;t show this again
+          {id ? 'Jangan tampilkan lagi' : "Don't show this again"}
         </label>
         <div className="mt-4 flex justify-end">
           <button
@@ -51,7 +52,7 @@ const MonthlyLimitAlert: React.FC<MonthlyLimitAlertProps> = ({ amount, limit, on
             onClick={() => onClose(dontShowAgain)}
             className="rounded-md bg-blue-600 px-4 py-2 text-[11px] font-semibold text-white hover:bg-blue-700"
           >
-            Tutup
+            {id ? 'Tutup' : 'Close'}
           </button>
         </div>
       </section>

@@ -3,21 +3,17 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  Bell,
   CalendarDays,
   ChevronDown,
   CircleDollarSign,
-  LayoutDashboard,
   Plus,
-  Receipt,
-  Settings,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useProfileUsername } from '../hooks/useProfileUsername';
 import { useMarketData } from '../hooks/useMarketData';
-import { getAppLanguage } from '../services/appLanguage';
+import { navigation } from '../components/MobileNavigation';
 import MobileNavigation from '../components/LazyMobileNavigation';
 import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import NotificationBell from '../components/NotificationBell';
@@ -27,35 +23,11 @@ import { DeferredSection, SkeletonBlock } from '../components/LoadingStates';
 import {
   getCurrentMonthInJakarta,
   getDateInJakarta,
-  getTodayInJakarta,
   loadTransactions,
   TransactionRecord,
 } from '../services/transactions';
 
 const MonthlyLimitAlert = lazy(() => import('../components/MonthlyLimitAlert'));
-
-const navigation = [
-  { label: 'Ringkasan', icon: LayoutDashboard, active: true, to: '/dashboard' },
-  { label: 'Transaksi', icon: Receipt, to: '/transactions' },
-  { label: 'Pemasukan', icon: ArrowDownRight, to: '/income' },
-  { label: 'Pengeluaran', icon: ArrowUpRight, to: '/expenses' },
-  { label: 'Notifikasi', icon: Bell, to: '/notifications' },
-  { label: 'Ikhtisar Pasar', icon: TrendingUp, to: '/market' },
-  { label: 'Pengaturan', icon: Settings, to: '/settings' },
-];
-
-const formatCurrency = (amount: number) =>
-  `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
-
-const formatCompactCurrency = (amount: number) =>
-  `Rp${new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`;
-
-const formatDate = (datetime: string) =>
-  new Date(`${getDateInJakarta(datetime)}T00:00:00+07:00`).toLocaleDateString('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    timeZone: 'Asia/Jakarta',
-  });
 
 type CashflowDay = {
   date: string;
@@ -64,21 +36,22 @@ type CashflowDay = {
   expense: number;
 };
 
-const getRecentCashflow = (transactions: TransactionRecord[], today: string): CashflowDay[] => {
+const getRecentCashflow = (transactions: TransactionRecord[], today: string, locale: string, timezone: string): CashflowDay[] => {
   const [year, month, day] = today.split('-').map(Number);
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(Date.UTC(year, month - 1, day - 6 + index));
     return {
       date: date.toISOString().slice(0, 10),
-      label: date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', timeZone: 'UTC' }),
+      label: date.toLocaleDateString(locale, { day: '2-digit', month: 'short', timeZone: 'UTC' }),
       income: 0,
       expense: 0,
     };
   });
+  const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone });
   const daysByDate = new Map(days.map((day) => [day.date, day]));
 
   transactions.forEach((transaction) => {
-    const day = daysByDate.get(getDateInJakarta(transaction.datetime));
+    const day = daysByDate.get(localDate.format(new Date(transaction.datetime)));
     if (!day) return;
     if (transaction.direction === 'Pemasukan') day.income += transaction.amount;
     else day.expense += transaction.amount;
@@ -108,7 +81,7 @@ const DashboardSkeleton: React.FC = () => (
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-5 border-r border-slate-100 bg-white px-6 py-7 lg:flex">
       <SkeletonBlock className="h-10 w-40" />
       <div className="mt-8 space-y-4">
-        {navigation.map(({ label }) => <SkeletonBlock key={label} className="h-9 w-full" />)}
+        {navigation.map(({ label }) => <SkeletonBlock key={label.id} className="h-9 w-full" />)}
       </div>
     </aside>
     <div className="lg:pl-64">
@@ -116,7 +89,7 @@ const DashboardSkeleton: React.FC = () => (
         <SkeletonBlock className="h-4 w-36" />
         <SkeletonBlock className="h-9 w-36 rounded-full" />
       </header>
-      <main className="mx-auto max-w-[1500px] px-4 py-7 sm:px-8 sm:py-9">
+      <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[1500px] flex-col px-4 py-7 sm:px-8 sm:py-9">
         <div className="mb-6 flex items-end justify-between">
           <div><SkeletonBlock className="h-7 w-40" /><SkeletonBlock className="mt-2 h-3 w-56" /></div>
           <SkeletonBlock className="h-10 w-32" />
@@ -124,7 +97,7 @@ const DashboardSkeleton: React.FC = () => (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => <DashboardSummarySkeleton key={index} />)}
         </div>
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(260px,1fr)]">
+        <div className="mt-5 grid grow grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]">
           <DashboardPanelSkeleton />
           <DashboardPanelSkeleton />
         </div>
@@ -133,40 +106,40 @@ const DashboardSkeleton: React.FC = () => (
   </div>
 );
 
-function DashboardMarketCard() {
-  const { cards, date, isLoading, refetch } = useMarketData(getAppLanguage());
+function DashboardMarketCard({ market, id }: { market: ReturnType<typeof useMarketData>; id: boolean }) {
+  const { cards, date, isLoading, refetch } = market;
   if (isLoading) return <DashboardPanelSkeleton />;
 
   return (
     <article className="flex flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-[#213453]">Ikhtisar Pasar</h2>
-        {date && <span className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold uppercase text-blue-700">{date}</span>}
+        <h2 className="text-base font-bold text-[#213453]">{id ? 'Ikhtisar Pasar' : 'Market Overview'}</h2>
+        {date && <span className="rounded-md bg-blue-50 px-2 py-1 text-[10px] font-semibold uppercase text-blue-700">{date}</span>}
       </div>
-      <div className="my-4 flex-1 divide-y divide-slate-100">
+      <div className="my-3 flex flex-1 flex-col divide-y divide-slate-100">
         {cards.map(({ key, label, unit, value, negative, change }) => (
-          <div key={key} className="flex items-center justify-between gap-2 py-4">
+          <div key={key} className="flex flex-1 flex-wrap items-center justify-between gap-2 py-4">
             <div className="flex items-center gap-2.5">
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${key === 'IDR/gram' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
                 {key === 'IDR/gram' ? 'Au' : '$'}
               </span>
               <div>
-                <p className="text-xs font-semibold">{label} · {key}</p>
-                <p className="text-[10px] text-slate-400">{unit}</p>
+                <p className="text-[13px] font-semibold">{label} · {key}</p>
+                <p className="text-xs text-slate-400">{unit}</p>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xs font-semibold">{value}</p>
-              <p className={`mt-1 text-[10px] ${negative ? 'text-rose-500' : 'text-emerald-600'}`}>{change}</p>
+              <p className="text-[13px] font-semibold">{value}</p>
+              <p className={`mt-1 text-xs ${negative ? 'text-rose-500' : 'text-emerald-600'}`}>{change}</p>
             </div>
           </div>
         ))}
         {!date && <p role="alert" className="py-4 text-xs">
-          Data pasar tidak tersedia. <button className="font-semibold text-blue-700" onClick={() => void refetch()}>Coba lagi</button>
+          {id ? 'Data pasar tidak tersedia.' : 'Market data unavailable.'} <button className="font-semibold text-blue-700" onClick={() => void refetch()}>{id ? 'Coba lagi' : 'Retry'}</button>
         </p>}
       </div>
-      <Link to="/market" className="flex items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[11px] font-semibold text-blue-700">
-        Lihat ikhtisar pasar <ArrowRight size={13} />
+      <Link to="/market" className="flex items-center justify-center gap-1 border-t border-slate-100 pt-4 text-[13px] font-semibold text-blue-700">
+        {id ? 'Lihat ikhtisar pasar' : 'View market overview'} <ArrowRight size={13} />
       </Link>
     </article>
   );
@@ -175,12 +148,26 @@ function DashboardMarketCard() {
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const {
-    displayName,
+    displayName, preferences, localTime,
     isLoading: isCheckingSession,
     errorMessage,
     monthlyLimit,
     userId,
   } = useProfileUsername();
+  const { language, timezone, currency } = preferences;
+  const id = language === 'id';
+  const locale = id ? 'id-ID' : 'en-US';
+  const market = useMarketData(language);
+  const rate = currency === 'USD' ? market.history[market.history.length - 1]?.['USD/IDR'] : undefined;
+  const formatCurrency = (amount: number, compact = false) => {
+    const options = compact ? { notation: 'compact' as const, maximumFractionDigits: 1 } : {};
+    return rate
+      ? (amount / rate).toLocaleString(locale, { style: 'currency', currency: 'USD', ...options })
+      : 'Rp' + amount.toLocaleString(locale, options);
+  };
+  const formatDate = (datetime: string) => new Date(datetime).toLocaleDateString(locale, {
+    day: '2-digit', month: 'short', timeZone: timezone,
+  });
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(true);
   const [transactionsError, setTransactionsError] = useState('');
@@ -215,7 +202,7 @@ const DashboardPage: React.FC = () => {
   const limitAlertDismissalKey = userId
     ? `finance-report-limit-alert-dismissed:${userId}:${currentMonth}`
     : null;
-  const today = getTodayInJakarta();
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date());
   useEffect(() => {
     if (!limitAlertDismissalKey) return;
     setLimitAlertDismissal({
@@ -224,7 +211,7 @@ const DashboardPage: React.FC = () => {
     });
   }, [limitAlertDismissalKey]);
 
-  const monthLabel = new Intl.DateTimeFormat('id-ID', {
+  const monthLabel = new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'Asia/Jakarta',
@@ -243,13 +230,13 @@ const DashboardPage: React.FC = () => {
     });
     return { balance, income, expense };
   }, [transactions, currentMonth]);
-  const cashflow = useMemo(() => getRecentCashflow(transactions, today), [transactions, today]);
+  const cashflow = useMemo(() => getRecentCashflow(transactions, today, locale, timezone), [transactions, today, locale, timezone]);
   const weeklyMaximum = Math.max(1, ...cashflow.map(({ income, expense }) => Math.max(income, expense)));
   const chartMaximum = Math.ceil(weeklyMaximum / 4) * 4;
   const budgetUsedPercent = monthlyLimit ? Math.round((financialSummary.expense / monthlyLimit) * 100) : 0;
   const budgetRingPercent = Math.min(100, Math.max(0, budgetUsedPercent));
   const displayFinancialValue = (amount: number) =>
-    isLoadingTransactions ? 'Memuat...' : transactionsError ? '—' : formatCurrency(amount);
+    isLoadingTransactions ? (id ? 'Memuat...' : 'Loading...') : transactionsError ? '—' : formatCurrency(amount);
   const budgetRemaining = monthlyLimit === null ? null : monthlyLimit - financialSummary.expense;
   const showMonthlyLimitAlert =
     !isLoadingTransactions &&
@@ -303,24 +290,25 @@ const DashboardPage: React.FC = () => {
         </Link>
 
         <p className="desktop-sidebar-heading mb-3 mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          Menu utama
+          {id ? 'Menu utama' : 'Main menu'}
         </p>
         <nav aria-label="Navigasi utama" className="space-y-1">
-          {navigation.map(({ label, icon: Icon, active, to }) => {
+          {navigation.map(({ label, icon: Icon, to }) => {
+            const active = to === '/dashboard';
             const className = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] ${
               active ? 'bg-blue-50 font-semibold text-blue-700' : 'font-medium text-slate-500'
             }`;
             const content = (
               <>
                 <Icon size={17} strokeWidth={1.8} />
-                <span className="desktop-sidebar-label flex-1">{label}</span>
-                {label === 'Notifikasi' && <UnreadNotificationBadge />}
+                <span className="desktop-sidebar-label flex-1">{label[language]}</span>
+                {to === '/notifications' && <UnreadNotificationBadge />}
               </>
             );
 
             return to ? (
               <Link
-                key={label}
+                key={to}
                 to={to}
                 aria-current={active ? 'page' : undefined}
                 className={className}
@@ -328,7 +316,7 @@ const DashboardPage: React.FC = () => {
                 {content}
               </Link>
             ) : (
-              <div key={label} aria-current={active ? 'page' : undefined} className={className}>
+              <div key={to} aria-current={active ? 'page' : undefined} className={className}>
                 {content}
               </div>
             );
@@ -336,19 +324,19 @@ const DashboardPage: React.FC = () => {
         </nav>
 
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
-          <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
-          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
+          <p className="text-[11px] font-semibold text-slate-500">{id ? 'Waktu lokal' : 'Local time'}</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +{localTime.offset}</p>
         </div>
       </aside>
 
       <div className="desktop-content min-h-screen lg:pl-64">
         <header className="flex min-h-[72px] items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-8">
           <div className="flex items-center gap-3">
-            <MobileNavigation />
+            <MobileNavigation language={language} />
             <div className="hidden text-xs text-slate-400 sm:block">
               Dashboard <span className="px-2">/</span>
-              <span className="font-semibold text-slate-700">Ringkasan</span>
+              <span className="font-semibold text-slate-700">{id ? 'Ringkasan' : 'Overview'}</span>
             </div>
           </div>
           <div className="flex items-center gap-4 sm:gap-6">
@@ -358,17 +346,22 @@ const DashboardPage: React.FC = () => {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1500px] px-4 py-7 sm:px-8 sm:py-9">
+        <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[1500px] flex-col px-4 py-7 sm:px-8 sm:py-9">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#172d4d] sm:text-[28px]">Ringkasan</h1>
-              <p className="mt-1.5 text-xs text-slate-500">Pantau kondisi keuangan Anda hari ini.</p>
-              {transactionsError && <p role="alert" className="mt-2 text-[10px] text-red-600">Gagal memuat data transaksi: {transactionsError}</p>}
+              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#172d4d]">{id ? 'Ringkasan' : 'Overview'}</h1>
+              <p className="mt-1.5 text-sm text-slate-500">{id ? 'Pantau kondisi keuangan Anda hari ini.' : 'Track your finances today.'}</p>
+              {currency === 'USD' && !rate && !market.isLoading && (
+                <p role="status" className="mt-1 text-xs text-amber-700">
+                  {id ? 'Kurs USD tidak tersedia. Nilai ditampilkan dalam IDR.' : 'USD rate unavailable. Showing amounts in IDR.'}
+                </p>
+              )}
+              {transactionsError && <p role="alert" className="mt-2 text-xs text-red-600">{id ? 'Gagal memuat data transaksi' : 'Could not load transactions'}: {transactionsError}</p>}
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 shadow-sm"
+                className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 shadow-sm"
               >
                 <CalendarDays size={15} />
                 {monthLabel}
@@ -377,10 +370,10 @@ const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/transactions')}
-                className="flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-800"
+                className="flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-blue-800"
               >
                 <Plus size={16} />
-                <span className="hidden sm:inline">Transaksi</span>
+                <span className="hidden sm:inline">{id ? 'Transaksi' : 'Transactions'}</span>
               </button>
             </div>
           </div>
@@ -388,85 +381,85 @@ const DashboardPage: React.FC = () => {
           <section aria-label="Ringkasan keuangan" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <article className="rounded-xl bg-[#173b75] p-5 text-white shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-blue-100">Total Saldo</p>
+                <p className="text-[13px] font-medium text-blue-100">{id ? 'Total Saldo' : 'Total Balance'}</p>
                 <span className="rounded-lg bg-white/10 p-2"><Wallet size={17} /></span>
               </div>
-              <p className="mt-4 text-2xl font-bold tracking-tight">{displayFinancialValue(financialSummary.balance)}</p>
-              <p className="mt-2 text-[11px] text-blue-100">Saldo dari seluruh transaksi</p>
+              <p className="mt-4 break-words text-2xl font-bold tracking-tight">{displayFinancialValue(financialSummary.balance)}</p>
+              <p className="mt-2 text-xs text-blue-100">{id ? 'Saldo dari seluruh transaksi' : 'Balance across all transactions'}</p>
             </article>
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">Pemasukan</p>
+                <p className="text-[13px] font-medium text-slate-500">{id ? 'Pemasukan' : 'Income'}</p>
                 <span className="rounded-lg bg-emerald-50 p-2 text-emerald-600"><ArrowDownRight size={17} /></span>
               </div>
-              <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">{displayFinancialValue(financialSummary.income)}</p>
-              <p className="mt-2 text-[11px] text-slate-400">Total pemasukan {monthLabel}</p>
+              <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#172d4d]">{displayFinancialValue(financialSummary.income)}</p>
+              <p className="mt-2 text-xs text-slate-400">{id ? 'Total pemasukan' : 'Total income for'} {monthLabel}</p>
             </article>
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">Pengeluaran</p>
+                <p className="text-[13px] font-medium text-slate-500">{id ? 'Pengeluaran' : 'Expenses'}</p>
                 <span className="rounded-lg bg-rose-50 p-2 text-rose-500"><ArrowUpRight size={17} /></span>
               </div>
-              <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">{displayFinancialValue(financialSummary.expense)}</p>
-              <p className="mt-2 text-[11px] text-slate-400">Total pengeluaran {monthLabel}</p>
+              <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#172d4d]">{displayFinancialValue(financialSummary.expense)}</p>
+              <p className="mt-2 text-xs text-slate-400">{id ? 'Total pengeluaran' : 'Total expenses for'} {monthLabel}</p>
             </article>
             <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">Anggaran Bulanan</p>
+                <p className="text-[13px] font-medium text-slate-500">{id ? 'Anggaran Bulanan' : 'Monthly Budget'}</p>
                 <span className="rounded-lg bg-amber-50 p-2 text-amber-600"><CircleDollarSign size={17} /></span>
               </div>
-              <p className="mt-4 text-2xl font-bold tracking-tight text-[#172d4d]">
+              <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#172d4d]">
                 {monthlyLimit === null ? '—' : formatCurrency(monthlyLimit)}
               </p>
-              <p className="mt-2 text-[11px] text-slate-400">Batas pengeluaran dari profil</p>
+              <p className="mt-2 text-xs text-slate-400">{id ? 'Batas pengeluaran dari profil' : 'Spending limit from your profile'}</p>
             </article>
           </section>
 
           <DeferredSection
-            className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(260px,1fr)]"
+            className="mt-5 grid grow grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]"
             fallback={<><DashboardPanelSkeleton /><DashboardPanelSkeleton /></>}
           >
-            <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+            <article className="flex flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-bold text-[#213453]">Arus Kas</h2>
-                  <p className="mt-1 text-[11px] text-slate-400">Pemasukan dan pengeluaran mingguan</p>
+                  <h2 className="text-base font-bold text-[#213453]">{id ? 'Arus Kas' : 'Cash Flow'}</h2>
+                  <p className="mt-1 text-xs text-slate-400">{id ? 'Pemasukan dan pengeluaran mingguan' : 'Weekly income and expenses'}</p>
                 </div>
-                <div className="flex items-center gap-4 text-[10px] text-slate-500">
-                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />Pemasukan</span>
-                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-200" />Pengeluaran</span>
+                <div className="flex items-center gap-4 text-xs text-slate-500">
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{id ? 'Pemasukan' : 'Income'}</span>
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-200" />{id ? 'Pengeluaran' : 'Expenses'}</span>
                 </div>
               </div>
-              <div className="mt-5 flex">
-                <div className="flex h-[178px] flex-col justify-between pb-5 pr-3 text-[9px] text-slate-400">
+              <div className="mt-6 mb-10 flex min-h-40 flex-1 sm:mb-7">
+                <div className="flex flex-col justify-between pr-2 text-[10px] sm:pr-3 sm:text-xs text-slate-400">
                   {[1, 0.75, 0.5, 0.25, 0].map((scale) => (
-                    <span key={scale}>{formatCompactCurrency(chartMaximum * scale)}</span>
+                    <span key={scale} className="flex h-0 items-center whitespace-nowrap">{formatCurrency(chartMaximum * scale, true)}</span>
                   ))}
                 </div>
                 <div className="relative min-w-0 flex-1">
-                  <div className="absolute inset-0 mb-5 flex flex-col justify-between">
+                  <div className="absolute inset-0 flex flex-col justify-between">
                     {[0, 1, 2, 3, 4].map((line) => <div key={line} className="border-t border-dashed border-slate-100" />)}
                   </div>
-                  <div className="relative flex h-[178px] items-end justify-around pb-5">
+                  <div className="absolute inset-0 flex items-end justify-around">
                     {isLoadingTransactions ? (
-                      <p className="mb-16 w-full text-center text-[10px] text-slate-400">Memuat arus kas...</p>
+                      <p className="mb-16 w-full text-center text-xs text-slate-400">{id ? 'Memuat arus kas...' : 'Loading cash flow...'}</p>
                     ) : transactionsError ? (
-                      <p className="mb-16 w-full text-center text-[10px] text-red-500">Arus kas tidak tersedia.</p>
+                      <p className="mb-16 w-full text-center text-xs text-red-500">{id ? 'Arus kas tidak tersedia.' : 'Cash flow unavailable.'}</p>
                     ) : cashflow.map(({ date, label, income, expense }) => (
-                      <div key={date} className="flex h-full flex-1 flex-col items-center justify-end">
-                        <div className="flex h-[142px] items-end gap-1">
+                      <div key={date} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+                        <div className="flex h-full w-full items-end justify-center gap-0.5 sm:gap-1">
                           <span
-                            title={`${label}: pemasukan ${formatCurrency(income)}`}
-                            className="w-3 rounded-t bg-blue-600 sm:w-5"
+                            title={`${label}${id ? ': pemasukan' : ': income'} ${formatCurrency(income)}`}
+                            className="w-1/3 max-w-5 rounded-t bg-blue-600 sm:w-5"
                             style={{ height: income ? `${Math.max(2, (income / chartMaximum) * 100)}%` : '0%' }}
                           />
                           <span
-                            title={`${label}: pengeluaran ${formatCurrency(expense)}`}
-                            className="w-3 rounded-t bg-blue-200 sm:w-5"
+                            title={`${label}${id ? ': pengeluaran' : ': expenses'} ${formatCurrency(expense)}`}
+                            className="w-1/3 max-w-5 rounded-t bg-blue-200 sm:w-5"
                             style={{ height: expense ? `${Math.max(2, (expense / chartMaximum) * 100)}%` : '0%' }}
                           />
                         </div>
-                        <span className="mt-2 text-[9px] text-slate-400">{label}</span>
+                        <span className="absolute top-full mt-2 w-full text-center text-[10px] text-slate-400 sm:text-xs">{label}</span>
                       </div>
                     ))}
                   </div>
@@ -474,85 +467,85 @@ const DashboardPage: React.FC = () => {
               </div>
             </article>
 
-            <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+            <article className="flex flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-start justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-[#213453]">Anggaran Bulanan</h2>
-                  <p className="mt-1 text-[11px] text-slate-400">Penggunaan anggaran bulan ini</p>
+                  <h2 className="text-base font-bold text-[#213453]">{id ? 'Anggaran Bulanan' : 'Monthly Budget'}</h2>
+                  <p className="mt-1 text-xs text-slate-400">{id ? 'Penggunaan anggaran bulan ini' : 'Budget usage this month'}</p>
                 </div>
                 <button type="button" aria-label="Opsi anggaran" className="text-lg leading-none text-slate-400">···</button>
               </div>
-              <div className="mt-7 flex items-center gap-5">
+              <div className="mt-6 flex flex-1 items-center gap-4 sm:gap-6">
                 <div
                   role="img"
                   aria-label={`Anggaran terpakai ${isLoadingTransactions || transactionsError || monthlyLimit === null ? 'tidak diketahui' : `${budgetUsedPercent} persen`}`}
-                  className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full"
-                  style={{ background: `conic-gradient(#2563eb 0 ${budgetRingPercent}%, #e8eef8 ${budgetRingPercent}% 100%)` }}
+                  className="flex h-28 w-28 shrink-0 sm:h-32 sm:w-32 items-center justify-center rounded-full"
+                  style={{ background: `conic-gradient(#2563eb 0 ${budgetRingPercent}%, var(--divider, #e8eef8) ${budgetRingPercent}% 100%)` }}
                 >
-                  <div className="flex h-[82px] w-[82px] flex-col items-center justify-center rounded-full bg-white">
+                  <div className="flex h-3/4 w-3/4 flex-col items-center justify-center rounded-full bg-white">
                     <span className="text-xl font-bold text-[#172d4d]">
                       {isLoadingTransactions || transactionsError || monthlyLimit === null ? '—' : `${budgetUsedPercent}%`}
                     </span>
-                    <span className="text-[9px] text-slate-400">terpakai</span>
+                    <span className="text-[11px] text-slate-400">{id ? 'terpakai' : 'used'}</span>
                   </div>
                 </div>
-                <div className="space-y-3 text-[11px]">
+                <div className="min-w-0 space-y-3 break-words text-[13px]">
                   <div>
-                    <p className="text-slate-400">Sudah digunakan</p>
+                    <p className="text-slate-400">{id ? 'Sudah digunakan' : 'Spent'}</p>
                     <p className="mt-0.5 font-bold text-[#213453]">{displayFinancialValue(financialSummary.expense)}</p>
                   </div>
                   <div>
-                    <p className="text-slate-400">Sisa anggaran</p>
+                    <p className="text-slate-400">{id ? 'Sisa anggaran' : 'Remaining budget'}</p>
                     <p className={`mt-0.5 font-bold ${budgetRemaining !== null && budgetRemaining < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                       {budgetRemaining === null || isLoadingTransactions || transactionsError
                         ? '—'
                         : budgetRemaining < 0
-                          ? `Melebihi ${formatCurrency(Math.abs(budgetRemaining))}`
+                          ? `${id ? 'Melebihi' : 'Over by'} ${formatCurrency(Math.abs(budgetRemaining))}`
                           : formatCurrency(budgetRemaining)}
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="mt-6 rounded-lg bg-blue-50 px-3 py-2.5 text-[10px] leading-relaxed text-blue-800">
+              <div className="mt-6 rounded-lg bg-blue-50 px-3 py-2.5 text-xs leading-relaxed text-blue-800">
                 {transactionsError
-                  ? 'Data penggunaan anggaran tidak dapat dimuat.'
+                  ? (id ? 'Data penggunaan anggaran tidak dapat dimuat.' : 'Could not load budget usage.')
                   : monthlyLimit === null
-                    ? 'Batas anggaran bulanan belum tersedia.'
+                    ? (id ? 'Batas anggaran bulanan belum tersedia.' : 'No monthly budget set.')
                     : budgetRemaining !== null && budgetRemaining < 0
-                      ? `Pengeluaran telah melebihi batas bulanan sebesar ${formatCurrency(Math.abs(budgetRemaining))}.`
-                      : `Sisa batas bulanan ${budgetRemaining === null ? '—' : formatCurrency(budgetRemaining)}.`}
+                      ? `${id ? 'Pengeluaran telah melebihi batas bulanan sebesar' : 'Monthly budget exceeded by'} ${formatCurrency(Math.abs(budgetRemaining))}.`
+                      : `${id ? 'Sisa batas bulanan' : 'Remaining monthly budget'} ${budgetRemaining === null ? '—' : formatCurrency(budgetRemaining)}.`}
               </div>
             </article>
           </DeferredSection>
 
           <DeferredSection
-            className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.9fr)]"
+            className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.9fr)]"
             fallback={<><DashboardPanelSkeleton /><DashboardPanelSkeleton /></>}
           >
-            <DashboardMarketCard />
+            <DashboardMarketCard market={market} id={id} />
 
-            <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+            <article className="flex flex-col rounded-xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-[#213453]">Transaksi Terakhir</h2>
-                  <p className="mt-1 text-[11px] text-slate-400">Aktivitas keuangan terbaru</p>
+                  <h2 className="text-base font-bold text-[#213453]">{id ? 'Transaksi Terakhir' : 'Recent Transactions'}</h2>
+                  <p className="mt-1 text-xs text-slate-400">{id ? 'Aktivitas keuangan terbaru' : 'Latest financial activity'}</p>
                 </div>
-                <button type="button" onClick={() => navigate('/transactions')} className="text-[11px] font-semibold text-blue-700">Lihat semua</button>
+                <button type="button" onClick={() => navigate('/transactions')} className="text-[13px] font-semibold text-blue-700">{id ? 'Lihat semua' : 'View all'}</button>
               </div>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[480px] text-left">
+              <div className="mt-4 flex grow flex-col overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left [&_td:not(:last-child)]:pr-3">
                   <thead>
-                    <tr className="border-b border-slate-100 text-[9px] uppercase tracking-wide text-slate-400">
-                      <th className="pb-3 font-semibold">Transaksi</th>
-                      <th className="pb-3 font-semibold">Kategori</th>
-                      <th className="pb-3 font-semibold">Tanggal</th>
-                      <th className="pb-3 text-right font-semibold">Jumlah</th>
+                    <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-400">
+                      <th className="pb-3 font-semibold">{id ? 'Transaksi' : 'Transactions'}</th>
+                      <th className="pb-3 font-semibold">{id ? 'Kategori' : 'Category'}</th>
+                      <th className="pb-3 font-semibold">{id ? 'Tanggal' : 'Date'}</th>
+                      <th className="pb-3 text-right font-semibold">{id ? 'Jumlah' : 'Amount'}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {isLoadingTransactions && (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-[10px] text-slate-400">Memuat transaksi...</td>
+                        <td colSpan={4} className="py-8 text-center text-xs text-slate-400">{id ? 'Memuat transaksi...' : 'Loading transactions...'}</td>
                       </tr>
                     )}
                     {!isLoadingTransactions && !transactionsError && transactions.slice(0, 3).map((transaction) => {
@@ -564,39 +557,38 @@ const DashboardPage: React.FC = () => {
                             <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}`}>
                               {isIncome ? <ArrowDownRight size={15} /> : <ArrowUpRight size={15} />}
                             </span>
-                            <span className="whitespace-nowrap text-[11px] font-semibold text-slate-700">{transaction.description || 'Tanpa deskripsi'}</span>
+                            <span className="whitespace-nowrap text-[13px] font-semibold text-slate-700">{transaction.description || (id ? 'Tanpa deskripsi' : 'No description')}</span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap py-3.5 text-[10px] text-slate-500">{transaction.category}</td>
-                        <td className="whitespace-nowrap py-3.5 text-[10px] text-slate-500">{formatDate(transaction.datetime)}</td>
-                        <td className={`whitespace-nowrap py-3.5 text-right text-[11px] font-semibold ${isIncome ? 'text-emerald-600' : 'text-slate-700'}`}>
+                        <td className="whitespace-nowrap py-3.5 text-xs text-slate-500">{transaction.category}</td>
+                        <td className="whitespace-nowrap py-3.5 text-xs text-slate-500">{formatDate(transaction.datetime)}</td>
+                        <td className={`whitespace-nowrap py-3.5 text-right text-[13px] font-semibold ${isIncome ? 'text-emerald-600' : 'text-slate-700'}`}>
                           {isIncome ? '+' : '−'} {formatCurrency(transaction.amount)}
                         </td>
                       </tr>
                     );})}
-                    {!isLoadingTransactions && !transactionsError && transactions.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="py-8 text-center text-[10px] text-slate-400">Belum ada transaksi.</td>
-                      </tr>
-                    )}
-                    {!isLoadingTransactions && transactionsError && (
-                      <tr>
-                        <td colSpan={4} className="py-8 text-center text-[10px] text-red-500">Transaksi tidak dapat dimuat.</td>
-                      </tr>
-                    )}
                   </tbody>
                 </table>
+                {!isLoadingTransactions && (transactionsError || !transactions.length) && (
+                  <p role="status" className={`sticky left-0 grid grow place-items-center py-8 text-center text-[13px] ${transactionsError ? 'text-red-500' : 'text-slate-400'}`}>
+                    {transactionsError
+                      ? (id ? 'Transaksi tidak dapat dimuat.' : 'Could not load transactions.')
+                      : (id ? 'Belum ada transaksi.' : 'No transactions yet.')}
+                  </p>
+                )}
               </div>
             </article>
           </DeferredSection>
-          <p className="mt-6 text-center text-[10px] text-slate-400">
-            Data keuangan mengikuti transaksi Anda.
+          <p className="mt-4 text-center text-xs text-slate-400">
+            {id ? 'Data keuangan mengikuti transaksi Anda.' : 'Financial data is based on your transactions.'}
           </p>
         </main>
       </div>
       {showMonthlyLimitAlert && (
         <Suspense fallback={null}>
           <MonthlyLimitAlert
+            language={language}
+            formatCurrency={formatCurrency}
             amount={financialSummary.expense}
             limit={monthlyLimit ?? 0}
             onClose={closeMonthlyLimitAlert}

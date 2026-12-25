@@ -1,17 +1,19 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUnreadNotificationCount } from '../hooks/useUnreadNotificationCount';
 
 const NotificationBell: React.FC = () => {
+  const { t } = useTranslation();
   const { unreadCount } = useUnreadNotificationCount();
   const hasUnreadNotifications = (unreadCount ?? 0) > 0;
 
   return (
     <Link
       to="/notifications"
-      aria-label={hasUnreadNotifications ? 'Notifikasi, ada yang belum dibaca' : 'Notifikasi'}
-      title={hasUnreadNotifications ? 'Ada notifikasi belum dibaca' : undefined}
+      aria-label={hasUnreadNotifications ? t('Notifikasi, ada yang belum dibaca') : t('Notifikasi')}
+      title={hasUnreadNotifications ? t('Ada notifikasi belum dibaca') : undefined}
       className="relative text-slate-500 hover:text-blue-700"
     >
       <Bell size={19} />

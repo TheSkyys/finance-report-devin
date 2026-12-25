@@ -1,9 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { ChevronDown, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../config/supabase';
 
 const ProfileDropdown: React.FC<{ displayName: string }> = ({ displayName }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -37,7 +39,7 @@ const ProfileDropdown: React.FC<{ displayName: string }> = ({ displayName }) => 
         </span>
         <span className="hidden sm:block">
           <span className="block max-w-40 truncate text-xs font-semibold text-slate-700">{displayName}</span>
-          <span className="block text-[10px] text-slate-400">Akun personal</span>
+          <span className="block text-[10px] text-slate-400">{t('Akun personal')}</span>
         </span>
         <ChevronDown size={14} className="hidden text-slate-400 sm:block" />
       </button>
@@ -52,7 +54,7 @@ const ProfileDropdown: React.FC<{ displayName: string }> = ({ displayName }) => 
             <LogOut size={16} />
             {isSigningOut ? 'Logout...' : 'Logout'}
           </button>
-          {logoutError && <p role="alert" className="px-3 py-2 text-xs text-red-600">{logoutError}</p>}
+          {logoutError && <p role="alert" className="px-3 py-2 text-xs text-red-600">{t(logoutError)}</p>}
         </div>
       )}
     </div>

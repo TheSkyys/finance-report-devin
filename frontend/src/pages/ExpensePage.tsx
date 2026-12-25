@@ -45,6 +45,7 @@ const navigation = [
 const ExpensePage: React.FC = () => {
   const {
     displayName,
+    localTime,
     errorMessage,
     isLoading: isLoadingProfile,
     monthlyLimit,
@@ -177,8 +178,8 @@ const ExpensePage: React.FC = () => {
         </nav>
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
-          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +{localTime.offset}</p>
         </div>
       </aside>
 

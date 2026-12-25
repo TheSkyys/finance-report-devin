@@ -17,7 +17,7 @@ import DesktopSidebarToggle from '../components/DesktopSidebarToggle';
 import NotificationBell from '../components/NotificationBell';
 import UnreadNotificationBadge from '../components/UnreadNotificationBadge';
 import ProfileDropdown from '../components/ProfileDropdown';
-import { AppLanguage, getAppLanguage, setAppLanguage } from '../services/appLanguage';
+import { getPreferences, timeZones } from '../services/appLanguage';
 
 const navigation = [
   { label: 'Ringkasan', icon: LayoutDashboard, to: '/dashboard' },
@@ -29,27 +29,52 @@ const navigation = [
   { label: 'Pengaturan', icon: SettingsIcon, to: '/settings', active: true },
 ];
 
+function SettingsForm({ save, children }: {
+  save: (form: HTMLFormElement) => Promise<string>;
+  children: React.ReactNode;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const clear = () => { setMessage(''); setError(''); };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving) return;
+    clear();
+    setSaving(true);
+    try {
+      setMessage(await save(event.currentTarget));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Perubahan gagal disimpan.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="mt-4" onSubmit={submit} onChange={clear}>
+      <fieldset disabled={saving} className="min-w-0 space-y-4 disabled:opacity-60">
+        {children}
+      </fieldset>
+      {saving && <p role="status" className="mt-2 text-[13px]">Menyimpan...</p>}
+      {message && <p role="status" className="mt-2 text-[13px] text-blue-700">{message}</p>}
+      {error && <p role="alert" className="mt-2 text-[13px] text-red-600">{error}</p>}
+    </form>
+  );
+}
+
 const SettingsPage: React.FC = () => {
   const {
-    displayName,
+    displayName, userId, preferences, savePreferences, localTime,
     errorMessage,
     isLoading,
     fullName: accountFullName,
     email: accountEmail,
     monthlyLimit: profileMonthlyLimit,
   } = useProfileUsername();
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [language, setLanguage] = useState<AppLanguage>(getAppLanguage);
-  const [currency, setCurrency] = useState('IDR');
-  const [timezone, setTimezone] = useState('Asia/Jakarta');
+  const [savedName, setSavedName] = useState<string>();
   const [monthlyLimit, setMonthlyLimit] = useState('');
-  const [profileMessage, setProfileMessage] = useState('');
-  const [passwordMessage, setPasswordMessage] = useState('');
-  const [preferencesMessage, setPreferencesMessage] = useState('');
   const [limitMessage, setLimitMessage] = useState('');
   const [limitError, setLimitError] = useState('');
   const [isSavingLimit, setIsSavingLimit] = useState(false);
@@ -67,27 +92,60 @@ const SettingsPage: React.FC = () => {
     if (profileMonthlyLimit !== null) setMonthlyLimit(String(profileMonthlyLimit));
   }, [profileMonthlyLimit]);
 
-  useEffect(() => {
-    setFullName(accountFullName);
-    setEmail(accountEmail);
-  }, [accountFullName, accountEmail]);
-
-  const showLocalPreview = (
-    event: FormEvent<HTMLFormElement>,
-    setMessage: (message: string) => void,
-    message: string
-  ) => {
-    event.preventDefault();
-    setMessage(message);
+  const currentUser = async () => {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    if (!user || user.id !== userId) throw new Error('Sesi login berubah. Muat ulang halaman.');
+    return user;
   };
 
-  const handlePasswordSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage('Konfirmasi kata sandi baru tidak cocok.');
-      return;
+  const saveProfile = async (form: HTMLFormElement) => {
+    const fields = new FormData(form);
+    const fullName = String(fields.get('fullName')).trim();
+    const email = String(fields.get('email')).trim().toLowerCase();
+    if (!fullName) throw new Error('Nama lengkap wajib diisi.');
+    const user = await currentUser();
+    const changedName = fullName !== (savedName ?? accountFullName);
+    if (changedName) {
+      const { error } = await supabase.from('profiles')
+        .update({ full_name: fullName }).eq('id', user.id).select('id').single();
+      if (error) throw new Error('Nama lengkap gagal disimpan. ' + error.message);
+      setSavedName(fullName);
     }
-    setPasswordMessage('Formulir valid. Kata sandi belum diubah karena halaman ini belum terhubung ke backend.');
+    if (email !== user.email && email !== user.new_email) {
+      const { data, error } = await supabase.auth.updateUser({ email });
+      if (error) throw new Error((changedName ? 'Nama tersimpan. ' : '') + 'Email gagal diubah. ' + error.message);
+      if (data.user.email === email) return 'Profil berhasil disimpan.';
+    }
+    if (email !== user.email) {
+      return (changedName ? 'Nama tersimpan. ' : '') + 'Periksa email lama dan baru untuk konfirmasi perubahan email.';
+    }
+    return 'Profil berhasil disimpan.';
+  };
+
+  const savePassword = async (form: HTMLFormElement) => {
+    const fields = new FormData(form);
+    const currentPassword = String(fields.get('currentPassword'));
+    const password = String(fields.get('newPassword'));
+    if (password !== fields.get('confirmPassword')) throw new Error('Konfirmasi kata sandi baru tidak cocok.');
+    if (password === currentPassword) throw new Error('Kata sandi baru harus berbeda.');
+    const user = await currentUser();
+    if (!user.email) throw new Error('Email akun tidak ditemukan.');
+    // Supabase only checks current_password when the project requires it.
+    const { data, error } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPassword });
+    if (error) throw new Error(error.code === 'invalid_credentials' ? 'Kata sandi saat ini salah.' : error.message);
+    if (data.user.id !== user.id) throw new Error('Sesi login berubah. Muat ulang halaman.');
+    const result = await supabase.auth.updateUser({ password, current_password: currentPassword });
+    if (result.error) throw result.error;
+    form.reset();
+    return 'Kata sandi berhasil diubah.';
+  };
+
+  const submitPreferences = async (form: HTMLFormElement) => {
+    const next = getPreferences(Object.fromEntries(new FormData(form)));
+    await currentUser();
+    await savePreferences(next);
+    return 'Preferensi berhasil disimpan.';
   };
 
   const handleMonthlyLimitSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -97,9 +155,7 @@ const SettingsPage: React.FC = () => {
     setIsSavingLimit(true);
 
     try {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      if (!user) throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+      const user = await currentUser();
 
       const { data, error } = await supabase
         .from('profiles')
@@ -161,8 +217,8 @@ const SettingsPage: React.FC = () => {
         </nav>
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
-          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +{localTime.offset}</p>
         </div>
       </aside>
 
@@ -192,18 +248,17 @@ const SettingsPage: React.FC = () => {
             <section aria-labelledby="profile-title" className="h-full rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h2 id="profile-title" className="text-base font-bold text-[#1d3155]">Profil</h2>
               <p className="mt-1 text-[13px] text-slate-500">Informasi yang ditampilkan pada akun Anda.</p>
-              <form className="mt-4 space-y-4" onSubmit={(event) => showLocalPreview(event, setProfileMessage, 'Pratinjau profil diperbarui. Perubahan belum disimpan.')}>
+              <SettingsForm save={saveProfile}>
                 <label className="block text-[13px] font-semibold text-slate-800">
                   Nama lengkap
-                  <input required value={fullName} onChange={(event) => { setFullName(event.target.value); setProfileMessage(''); }} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal text-slate-600 outline-none focus:border-blue-400" />
+                  <input required name="fullName" defaultValue={accountFullName} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal text-slate-600 outline-none focus:border-blue-400" />
                 </label>
                 <label className="block text-[13px] font-semibold text-slate-800">
                   Email
-                  <input required type="email" value={email} onChange={(event) => { setEmail(event.target.value); setProfileMessage(''); }} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal text-slate-600 outline-none focus:border-blue-400" />
+                  <input required type="email" name="email" defaultValue={accountEmail} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal text-slate-600 outline-none focus:border-blue-400" />
                 </label>
                 <button type="submit" className="rounded-md bg-blue-600 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-blue-700">Simpan profil</button>
-                {profileMessage && <p role="status" className="text-[13px] text-blue-700">{profileMessage}</p>}
-              </form>
+              </SettingsForm>
             </section>
             </DeferredSection>
 
@@ -211,22 +266,21 @@ const SettingsPage: React.FC = () => {
             <section aria-labelledby="password-title" className="h-full rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h2 id="password-title" className="text-base font-bold text-[#1d3155]">Kata sandi</h2>
               <p className="mt-1 text-[13px] text-slate-500">Gunakan kata sandi baru yang kuat dan unik.</p>
-              <form className="mt-4 space-y-4" onSubmit={handlePasswordSubmit}>
+              <SettingsForm save={savePassword}>
                 <label className="block text-[13px] font-semibold text-slate-800">
                   Kata sandi saat ini
-                  <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => { setCurrentPassword(event.target.value); setPasswordMessage(''); }} placeholder="••••••••••" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
+                  <input required type="password" autoComplete="current-password" name="currentPassword" placeholder="••••••••••" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
                 </label>
                 <label className="block text-[13px] font-semibold text-slate-800">
                   Kata sandi baru
-                  <input required type="password" minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => { setNewPassword(event.target.value); setPasswordMessage(''); }} placeholder="Masukkan kata sandi baru" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
+                  <input required type="password" minLength={8} autoComplete="new-password" name="newPassword" placeholder="Masukkan kata sandi baru" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
                 </label>
                 <label className="block text-[13px] font-semibold text-slate-800">
                   Konfirmasi kata sandi
-                  <input required type="password" minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setPasswordMessage(''); }} placeholder="Ulangi kata sandi baru" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
+                  <input required type="password" minLength={8} autoComplete="new-password" name="confirmPassword" placeholder="Ulangi kata sandi baru" className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
                 </label>
                 <button type="submit" className="rounded-md bg-blue-600 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-blue-700">Ubah kata sandi</button>
-                {passwordMessage && <p role={passwordMessage.startsWith('Konfirmasi') ? 'alert' : 'status'} className={`text-[13px] ${passwordMessage.startsWith('Konfirmasi') ? 'text-red-600' : 'text-blue-700'}`}>{passwordMessage}</p>}
-              </form>
+              </SettingsForm>
             </section>
             </DeferredSection>
 
@@ -234,34 +288,40 @@ const SettingsPage: React.FC = () => {
             <section aria-labelledby="preferences-title" className="h-full rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h2 id="preferences-title" className="text-base font-bold text-[#1d3155]">Preferensi</h2>
               <p className="mt-1 text-[13px] text-slate-500">Bahasa dan format tampilan dashboard.</p>
-              <form className="mt-4" onSubmit={(event) => showLocalPreview(event, setPreferencesMessage, 'Pratinjau preferensi diperbarui. Perubahan belum disimpan.')}>
-                <label className="block text-[13px] font-semibold text-slate-800">
-                  Bahasa
-                  <select value={language} onChange={(event) => { const selectedLanguage = event.target.value === 'en' ? 'en' : 'id'; setLanguage(selectedLanguage); setAppLanguage(selectedLanguage); setPreferencesMessage(''); }} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
-                    <option value="id">Bahasa Indonesia (ID)</option>
-                    <option value="en">English (EN)</option>
-                  </select>
-                </label>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <SettingsForm save={submitPreferences}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-[13px] font-semibold text-slate-800">
+                    Bahasa
+                    <select name="language" defaultValue={preferences.language} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
+                      <option value="id">Bahasa Indonesia (ID)</option>
+                      <option value="en">English (EN)</option>
+                    </select>
+                  </label>
+                  <label className="block text-[13px] font-semibold text-slate-800">
+                    Tema
+                    <select name="theme" defaultValue={preferences.theme} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
+                      <option value="light">Terang (Light)</option>
+                      <option value="dark">Gelap (Dark)</option>
+                    </select>
+                  </label>
                   <label className="block text-[13px] font-semibold text-slate-800">
                     Mata uang
-                    <select value={currency} onChange={(event) => { setCurrency(event.target.value); setPreferencesMessage(''); }} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
+                    <select name="currency" defaultValue={preferences.currency} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
                       <option value="IDR">IDR - Rupiah</option>
                       <option value="USD">USD - Dollar AS</option>
                     </select>
                   </label>
                   <label className="block text-[13px] font-semibold text-slate-800">
                     Zona waktu
-                    <select value={timezone} onChange={(event) => { setTimezone(event.target.value); setPreferencesMessage(''); }} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
-                      <option value="Asia/Jakarta">Asia/Jakarta · WIB</option>
-                      <option value="Asia/Makassar">Asia/Makassar · WITA</option>
-                      <option value="Asia/Jayapura">Asia/Jayapura · WIT</option>
+                    <select name="timezone" defaultValue={preferences.timezone} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal text-slate-600">
+                      {Object.entries(timeZones).map(([name, { zone }]) => (
+                        <option key={name} value={name}>{name} · {zone}</option>
+                      ))}
                     </select>
                   </label>
                 </div>
-                <button type="submit" className="mt-4 rounded-md bg-blue-600 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-blue-700">Simpan preferensi</button>
-                {preferencesMessage && <p role="status" className="mt-2 text-[13px] text-blue-700">{preferencesMessage}</p>}
-              </form>
+                <button type="submit" className="rounded-md bg-blue-600 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-blue-700">Simpan preferensi</button>
+              </SettingsForm>
             </section>
             </DeferredSection>
 

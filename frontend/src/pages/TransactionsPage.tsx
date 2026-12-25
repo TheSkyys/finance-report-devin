@@ -77,7 +77,7 @@ const parseAmountInput = (value: string) =>
 
 const TransactionsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { displayName, isLoading: isCheckingSession, errorMessage: sessionError } = useProfileUsername();
+  const { displayName, localTime, isLoading: isCheckingSession, errorMessage: sessionError } = useProfileUsername();
   const { toast, showToast } = useToast();
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [categories, setCategories] = useState<TransactionCategory[]>([]);
@@ -329,8 +329,8 @@ const TransactionsPage: React.FC = () => {
         </nav>
         <div className="desktop-sidebar-footer mt-auto rounded-xl bg-slate-50 p-4">
           <p className="text-[11px] font-semibold text-slate-500">Waktu lokal</p>
-          <p className="mt-1 text-sm font-bold text-[#213453]">Jakarta, WIB</p>
-          <p className="mt-1 text-[11px] text-slate-400">UTC +7</p>
+          <p className="mt-1 text-sm font-bold text-[#213453]">{localTime.city}, {localTime.zone}</p>
+          <p className="mt-1 text-[11px] text-slate-400">UTC +{localTime.offset}</p>
         </div>
       </aside>
 
@@ -347,56 +347,56 @@ const TransactionsPage: React.FC = () => {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 sm:py-7">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[1500px] flex-col px-4 py-7 sm:px-8 sm:py-9">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">02 / KEUANGAN PRIBADI</p>
-              <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[#172d4d]">Transaksi</h1>
-              <p className="mt-1 text-[11px] text-slate-500">Temukan, tinjau, dan kelola seluruh riwayat transaksi Anda.</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">02 / KEUANGAN PRIBADI</p>
+              <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-[#172d4d]">Transaksi</h1>
+              <p className="mt-1.5 text-sm text-slate-500">Temukan, tinjau, dan kelola seluruh riwayat transaksi Anda.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={isLoadingData || isExporting || Boolean(dataError) || !filteredTransactions.length}
                 onClick={handleExportTransactions}
-                className="flex h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Download size={14} /> {isExporting ? 'Membuat Excel...' : 'Ekspor Excel'}
+                <Download size={16} /> {isExporting ? 'Membuat Excel...' : 'Ekspor Excel'}
               </button>
-              <button type="button" disabled={isLoadingData || !categories.length} onClick={openNewTransaction} className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                <Plus size={14} /> Tambah transaksi
+              <button type="button" disabled={isLoadingData || !categories.length} onClick={openNewTransaction} className="flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <Plus size={16} /> Tambah transaksi
               </button>
             </div>
           </div>
 
-          <section aria-label="Ringkasan transaksi" className="mb-3.5 grid gap-3 sm:grid-cols-3">
-            <article className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-[10px] text-slate-600">Total pemasukan</p>
-              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.income)}</p>}
-              <span className="mt-1 inline-block rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">{monthLabel}</span>
+          <section aria-label="Ringkasan transaksi" className="mb-5 grid gap-4 sm:grid-cols-3">
+            <article className="rounded-xl border border-slate-200 bg-white p-5">
+              <p className="text-[13px] text-slate-600">Total pemasukan</p>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-8 w-36 max-w-full" /> : <p className="mt-2 break-words text-xl font-bold xl:text-2xl tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.income)}</p>}
+              <span className="mt-2 inline-block rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">{monthLabel}</span>
             </article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-[10px] text-slate-600">Total pengeluaran</p>
-              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.expense)}</p>}
-              <span className="mt-1 inline-block rounded-md bg-rose-50 px-2 py-1 text-[9px] font-semibold text-rose-700">{monthLabel}</span>
+            <article className="rounded-xl border border-slate-200 bg-white p-5">
+              <p className="text-[13px] text-slate-600">Total pengeluaran</p>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-8 w-36 max-w-full" /> : <p className="mt-2 break-words text-xl font-bold xl:text-2xl tracking-tight text-[#1d3155]">{formatCurrency(monthlyTotals.expense)}</p>}
+              <span className="mt-2 inline-block rounded-md bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700">{monthLabel}</span>
             </article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-[10px] text-slate-600">Selisih bersih</p>
-              {isLoadingData ? <SkeletonBlock className="mt-2 h-6 w-36" /> : <p className="mt-1 text-xl font-bold tracking-tight text-[#1d3155]">{formatCurrency(netTotal)}</p>}
-              <span className={`mt-1 inline-block rounded-md px-2 py-1 text-[9px] font-semibold ${netTotal >= 0 ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'}`}>
+            <article className="rounded-xl border border-slate-200 bg-white p-5">
+              <p className="text-[13px] text-slate-600">Selisih bersih</p>
+              {isLoadingData ? <SkeletonBlock className="mt-2 h-8 w-36 max-w-full" /> : <p className="mt-2 break-words text-xl font-bold xl:text-2xl tracking-tight text-[#1d3155]">{formatCurrency(netTotal)}</p>}
+              <span className={`mt-2 inline-block rounded-md px-2 py-1 text-xs font-semibold ${netTotal >= 0 ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'}`}>
                 {netTotal >= 0 ? 'Surplus' : 'Defisit'}
               </span>
             </article>
           </section>
 
           <DeferredSection
-            className="min-w-0"
+            className="flex min-w-0 flex-1 flex-col"
             fallback={
-              <div aria-hidden="true" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div aria-hidden="true" className="flex-1 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <SkeletonBlock className="h-4 w-36" />
                 <SkeletonBlock className="mt-2 h-3 w-24" />
-                <div className="my-4 grid gap-2 sm:grid-cols-5">
-                  {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-[31px] w-full" />)}
+                <div className="my-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                  {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-10 min-w-0 w-full" />)}
                 </div>
                 <div className="space-y-3 border-t border-slate-100 pt-4">
                   {Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className="h-8 w-full" />)}
@@ -404,53 +404,53 @@ const TransactionsPage: React.FC = () => {
               </div>
             }
           >
-          <section aria-labelledby="transaction-history-title" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id="transaction-history-title" className="text-sm font-bold text-[#1d3155]">Riwayat transaksi</h2>
-              <span className="text-[9px] text-slate-500">{monthLabel}</span>
+          <section aria-labelledby="transaction-history-title" className="flex flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="transaction-history-title" className="text-base font-bold text-[#1d3155]">Riwayat transaksi</h2>
+              <span className="text-xs text-slate-500">{monthLabel}</span>
             </div>
 
-            {dataError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{dataError}</p>}
-            {exportError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[10px] text-red-700">{exportError}</p>}
+            {dataError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{dataError}</p>}
+            {exportError && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{exportError}</p>}
             {!isLoadingData && !dataError && !categories.length && (
-              <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-[10px] text-amber-700">Kategori belum tersedia di database.</p>
+              <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-700">Kategori belum tersedia di database.</p>
             )}
 
-            <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(180px,1fr)_auto_auto_auto_auto]">
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_auto_auto_minmax(160px,220px)_auto]">
               <input
                 type="search"
                 aria-label="Cari deskripsi transaksi"
                 placeholder="Cari deskripsi transaksi..."
                 value={search}
                 onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-                className="h-[31px] min-w-0 rounded-md border border-slate-200 px-3 text-[10px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                className="h-10 min-w-0 sm:col-span-2 xl:col-span-1 rounded-md border border-slate-200 px-3 text-[13px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
               />
-              <select aria-label="Filter tanggal" value={dateFilter} onChange={(event) => { setDateFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
+              <select aria-label="Filter tanggal" value={dateFilter} onChange={(event) => { setDateFilter(event.target.value); setPage(1); }} className="h-10 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-[13px]">
                 <option value="current-month">Bulan ini</option>
                 <option value="all">Semua tanggal</option>
               </select>
-              <select aria-label="Filter jenis" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
+              <select aria-label="Filter jenis" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className="h-10 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-[13px]">
                 <option value="">Semua jenis</option>
                 <option value="Pemasukan">Pemasukan</option>
                 <option value="Pengeluaran">Pengeluaran</option>
               </select>
-              <select aria-label="Filter kategori" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="h-[31px] rounded-md border border-slate-200 bg-white px-2 text-[10px]">
+              <select aria-label="Filter kategori" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="h-10 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-[13px]">
                 <option value="">Semua kategori</option>
                 {categories.map((category) => <option key={category.id} value={category.id}>{category.description}</option>)}
               </select>
-              <button type="button" onClick={resetFilters} className="h-[31px] rounded-md border border-slate-200 px-2.5 text-[10px] font-medium hover:bg-slate-50">Reset filter</button>
+              <button type="button" onClick={resetFilters} className="h-10 min-w-0 rounded-md border border-slate-200 px-2.5 text-[13px] font-medium hover:bg-slate-50">Reset filter</button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[690px] text-left text-[10px]">
-                <thead className="bg-slate-100 text-[9px] font-semibold text-slate-500">
+            <div className="flex grow flex-col overflow-x-auto">
+              <table className="w-full min-w-[740px] text-left text-[13px]">
+                <thead className="bg-slate-100 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th scope="col" className="rounded-l-md px-2.5 py-2.5">Deskripsi</th>
-                    <th scope="col" className="px-2.5 py-2.5">Tanggal</th>
-                    <th scope="col" className="px-2.5 py-2.5">Kategori</th>
-                    <th scope="col" className="px-2.5 py-2.5">Jenis</th>
-                    <th scope="col" className="px-2.5 py-2.5 text-right">Jumlah</th>
-                    <th scope="col" className="rounded-r-md px-2.5 py-2.5">Aksi</th>
+                    <th scope="col" className="rounded-l-md px-3 py-3">Deskripsi</th>
+                    <th scope="col" className="px-3 py-3">Tanggal</th>
+                    <th scope="col" className="px-3 py-3">Kategori</th>
+                    <th scope="col" className="px-3 py-3">Jenis</th>
+                    <th scope="col" className="px-3 py-3 text-right">Jumlah</th>
+                    <th scope="col" className="rounded-r-md px-3 py-3">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -465,41 +465,39 @@ const TransactionsPage: React.FC = () => {
                   )}
                   {visibleTransactions.map((transaction) => (
                     <tr key={transaction.id} className="border-b border-slate-100 last:border-0">
-                      <td className="whitespace-nowrap px-2.5 py-3.5 font-medium text-slate-800">{transaction.description || 'Tanpa deskripsi'}</td>
-                      <td className="whitespace-nowrap px-2.5 py-3.5 text-slate-600">{formatDate(transaction.datetime)}</td>
-                      <td className="whitespace-nowrap px-2.5 py-3.5 text-slate-600">{transaction.category}</td>
-                      <td className="px-2.5 py-3.5">
-                        <span className={`inline-block rounded-md px-2 py-1 text-[9px] font-semibold ${transaction.direction === 'Pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                      <td className="whitespace-nowrap px-3 py-3.5 font-medium text-slate-800">{transaction.description || 'Tanpa deskripsi'}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-slate-600">{formatDate(transaction.datetime)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-slate-600">{transaction.category}</td>
+                      <td className="px-3 py-3.5">
+                        <span className={`inline-block rounded-md px-2 py-1 text-xs font-semibold ${transaction.direction === 'Pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
                           {transaction.direction}
                         </span>
                       </td>
-                      <td className={`whitespace-nowrap px-2.5 py-3.5 text-right font-medium ${transaction.direction === 'Pemasukan' ? 'text-emerald-700' : 'text-slate-800'}`}>
+                      <td className={`whitespace-nowrap px-3 py-3.5 text-right font-medium ${transaction.direction === 'Pemasukan' ? 'text-emerald-700' : 'text-slate-800'}`}>
                         {transaction.direction === 'Pemasukan' ? '+' : '−'}{formatCurrency(transaction.amount)}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3.5">
+                      <td className="whitespace-nowrap px-3 py-3.5">
                         <button type="button" onClick={() => openEditTransaction(transaction)} className="text-blue-700 hover:underline">Edit</button>
                         <span className="px-1 text-slate-300">·</span>
                         <button type="button" onClick={() => { setDeleteError(''); setDeletingTransaction(transaction); }} className="text-blue-700 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
-                  {!isLoadingData && visibleTransactions.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-10 text-center text-slate-500">
-                        {dataError ? 'Transaksi tidak dapat dimuat.' : 'Tidak ada transaksi yang sesuai dengan filter.'}
-                      </td>
-                    </tr>
-                  )}
                 </tbody>
               </table>
+              {!isLoadingData && visibleTransactions.length === 0 && (
+                <p role="status" className="sticky left-0 grid grow place-items-center px-3 py-10 text-center text-[13px] text-slate-500">
+                  {dataError ? 'Transaksi tidak dapat dimuat.' : 'Tidak ada transaksi yang sesuai dengan filter.'}
+                </p>
+              )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[9px] text-slate-500">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
               <p>Menampilkan {filteredTransactions.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filteredTransactions.length)} dari {filteredTransactions.length} transaksi dalam filter ini</p>
               <div className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5">
-                <button type="button" aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="text-slate-500 disabled:opacity-40"><ChevronLeft size={13} /></button>
+                <button type="button" aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="text-slate-500 disabled:opacity-40"><ChevronLeft size={16} /></button>
                 <span className="min-w-3 text-center font-semibold text-slate-800">{page}</span>
-                <button type="button" aria-label="Halaman berikutnya" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)} className="text-slate-500 disabled:opacity-40"><ChevronRight size={13} /></button>
+                <button type="button" aria-label="Halaman berikutnya" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)} className="text-slate-500 disabled:opacity-40"><ChevronRight size={16} /></button>
               </div>
             </div>
           </section>
@@ -509,20 +507,20 @@ const TransactionsPage: React.FC = () => {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="transaction-form-title" className="w-full max-w-[460px] rounded-xl bg-white p-4 shadow-xl sm:p-4">
-            <div className="mb-2">
+          <section role="dialog" aria-modal="true" aria-labelledby="transaction-form-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6">
+            <div className="mb-4">
               <h2 id="transaction-form-title" className="text-base font-bold text-[#1d3155]">{editingTransaction ? 'Edit transaksi' : 'Tambah transaksi'}</h2>
               {editingTransaction && (
-                <p className="mt-1 text-[10px] text-slate-500">
+                <p className="mt-1 text-[13px] text-slate-500">
                   {editingTransaction.direction} · {formatDate(editingTransaction.datetime)}
                 </p>
               )}
             </div>
             <form onSubmit={saveTransaction}>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <label className="block text-[10px] font-semibold text-slate-800">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block text-[13px] font-semibold text-slate-800">
                   Nominal *
-                  <span className="mt-1 flex h-8 items-center rounded-md border border-slate-200 px-3 focus-within:border-blue-400">
+                  <span className="mt-1.5 flex h-10 items-center rounded-md border border-slate-200 px-3 focus-within:border-blue-400">
                     <span className="mr-2 font-normal text-slate-500">Rp</span>
                     <input
                       required
@@ -531,30 +529,30 @@ const TransactionsPage: React.FC = () => {
                       aria-label="Nominal transaksi"
                       value={draft.amount}
                       onChange={(event) => setDraft({ ...draft, amount: formatAmountInput(event.target.value) })}
-                      className="w-full bg-transparent text-[10px] font-normal text-slate-700 outline-none"
+                      className="w-full bg-transparent text-[13px] font-normal text-slate-700 outline-none"
                     />
                   </span>
                 </label>
-                <label className="block text-[10px] font-semibold text-slate-800">
+                <label className="block text-[13px] font-semibold text-slate-800">
                   Tanggal *
-                  <input required type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
+                  <input required type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
                 </label>
-                <label className="block text-[10px] font-semibold text-slate-800">
+                <label className="block text-[13px] font-semibold text-slate-800">
                   Kategori *
-                  <select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-3 text-[10px] font-normal outline-none focus:border-blue-400">
+                  <select required value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] font-normal outline-none focus:border-blue-400">
                     <option value="" disabled>Pilih kategori</option>
                     {categories.map((category) => <option key={category.id} value={category.id}>{category.description}</option>)}
                   </select>
                 </label>
-                <label className="block text-[10px] font-semibold text-slate-800 sm:col-span-2">
+                <label className="block text-[13px] font-semibold text-slate-800 sm:col-span-2">
                   Deskripsi
-                  <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-3 text-[10px] font-normal outline-none focus:border-blue-400" />
+                  <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-slate-200 px-3 text-[13px] font-normal outline-none focus:border-blue-400" />
                 </label>
               </div>
-              {formError && <p role="alert" className="mt-2 text-[10px] text-red-600">{formError}</p>}
-              <div className="mt-2.5 flex justify-end gap-2 border-t border-slate-100 pt-2.5">
-                <button type="button" disabled={isSaving} onClick={() => setIsFormOpen(false)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 disabled:opacity-50">Batal</button>
-                <button type="submit" disabled={isSaving} className="rounded-md bg-blue-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{isSaving ? 'Menyimpan...' : editingTransaction ? 'Simpan perubahan' : 'Simpan transaksi'}</button>
+              {formError && <p role="alert" className="mt-2 text-[13px] text-red-600">{formError}</p>}
+              <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button type="button" disabled={isSaving} onClick={() => setIsFormOpen(false)} className="rounded-md border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-700 disabled:opacity-50">Batal</button>
+                <button type="submit" disabled={isSaving} className="rounded-md bg-blue-600 px-3 py-2 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{isSaving ? 'Menyimpan...' : editingTransaction ? 'Simpan perubahan' : 'Simpan transaksi'}</button>
               </div>
             </form>
           </section>
@@ -562,15 +560,15 @@ const TransactionsPage: React.FC = () => {
       )}
       {deletingTransaction && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/45 p-3">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-transaction-title" aria-describedby="delete-transaction-description" className="w-full max-w-[340px] rounded-xl bg-white p-4 shadow-xl">
-            <h2 id="delete-transaction-title" className="text-sm font-bold text-[#1d3155]">Hapus transaksi?</h2>
-            <p id="delete-transaction-description" className="mt-2 text-[10px] leading-relaxed text-slate-600">
+          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-transaction-title" aria-describedby="delete-transaction-description" className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto break-words rounded-xl bg-white p-5 shadow-xl">
+            <h2 id="delete-transaction-title" className="text-base font-bold text-[#1d3155]">Hapus transaksi?</h2>
+            <p id="delete-transaction-description" className="mt-2 text-[13px] leading-relaxed text-slate-600">
               “{deletingTransaction.description || 'Tanpa deskripsi'}” ({formatCurrency(deletingTransaction.amount)}) akan dihapus. Tindakan ini tidak dapat dibatalkan.
             </p>
-            {deleteError && <p role="alert" className="mt-2 text-[10px] text-red-600">{deleteError}</p>}
+            {deleteError && <p role="alert" className="mt-2 text-[13px] text-red-600">{deleteError}</p>}
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" disabled={isDeleting} onClick={() => setDeletingTransaction(null)} className="rounded-md border border-slate-200 px-3 py-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button>
-              <button type="button" disabled={isDeleting} onClick={confirmDeleteTransaction} className="rounded-md bg-red-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-red-700 disabled:opacity-50">{isDeleting ? 'Menghapus...' : 'Hapus transaksi'}</button>
+              <button type="button" disabled={isDeleting} onClick={() => setDeletingTransaction(null)} className="rounded-md border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button>
+              <button type="button" disabled={isDeleting} onClick={confirmDeleteTransaction} className="rounded-md bg-red-600 px-3 py-2 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-50">{isDeleting ? 'Menghapus...' : 'Hapus transaksi'}</button>
             </div>
           </section>
         </div>
